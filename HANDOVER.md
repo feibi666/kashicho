@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-11-30 晚 · 对应提交 `2853107` · 线上 `SHELL v25` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-11-30 夜 · 对应提交 `c4000f3` · 线上 `SHELL v25` / `DICT v4` / Worker `?v=13`
 >
 > ✅ v17–v22 那一批 proto 改动（居中跟随、屏幕常亮、只标汉字、释义点线、字典形释义、吸收闸门）
 > 已于 `edd08a0` 全部同步进 `index.html`。但**当时上线后真机全都没生效**，真因是 SW 缓存策略（§5.8），
@@ -19,7 +19,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `2853107`（`SHELL v25`，含释义分层 / 字号 / 已学会 / 收听时长） |
+| 当前 HEAD | `c4000f3`（`SHELL v25`，含释义分层 / 字号 / 已学会 / 收听时长；proto 已回同步，差异 4/32） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -332,6 +332,23 @@ Copy-Item proto.html index.html -Force
 
 再补三步防漏：① `Select-String -Pattern 'envbar|envCopy|envDemo'` 必须**零命中**（否则有悬空引用）；② 抽内联 `<script>` 跑 `node --check`；③ 抓线上 `index.html` 核对 ASCII 特征串，并确认**不含** `envbar`。最后 bump `SHELL`。
 
+#### 6.1.1 反过来：改了正式版，怎么补原型
+
+原型没跟上时 `git diff --no-index --stat proto.html index.html` 会明显变大（v24→v25 那次是 264/64）。修法是同一套反向操作：
+
+```powershell
+Copy-Item index.html proto.html -Force
+```
+
+自检条那三处会一起被抹掉，按顺序补回（内容照抄旧 `proto.html` / 本节上面）：
+
+1. `<title>歌詞帳</title>` → `<title>歌詞帳 · 原型</title>`
+2. `#toast.on{opacity:1}` 之后插回 `#envbar` CSS 块（注释 + 8 行）
+3. `</header>` 之后、`#pickDir` 之前插回 `<div id="envbar">检测中…</div>`
+4. `renderEnv()` 换成完整自检条版本（`#envCopy` / `#envDemo` / 降级提示，照 `675b9ef`）
+
+验收同样是 **4/32**（1 title + 10 CSS + 1 div + `renderEnv` 主体换回 32 行）。**proto.html 不在 `ASSETS` 里**，所以只动它**不用 bump `SHELL`**；但 §5.9 之后所有 `.html` 走网络优先，改完照样立刻生效。
+
 ### 6.2 两个 PowerShell 假失败
 
 - `git push` 把进度写 stderr，PS 5.1 当 `NativeCommandError`，红字 + 退出码 1，但**实际成功**。以 `git ls-remote --heads origin main` 的 hash 为准
@@ -583,3 +600,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `edd08a0` | **正式版上线**：v17–v22 全部同步进 `index.html`（同步前验收 `git diff --no-index --stat` 只剩 4/32，即仅环境自检条差异）（`SHELL v23`） |
 | `45bc83e` | 修「正式版改完怎么都不生效」：`sw.js` 导航请求改网络优先 + `cache:'reload'`、precache 逐条绕 HTTP 缓存、注册加 `updateViaCache:'none'` 与主动 `update()`、新增 `?flush` 自救入口（`SHELL v24`） |
 | `2853107` | 释义改两层（`rec.gloss` 本歌为默认，勾「适用全部歌曲」才进全局表）、歌词 18.5px + 行高改 px 保持行距、译文 14px、歌单/播放页加「已学会」标记、每首累计收听时长（`总3h12m`，只记时长不记次数）（`SHELL v25`） |
+| `c4000f3` | v25 回同步进 `proto.html`（此前只在正式版做），差异回到只剩环境自检条的 4/32；`proto.html` 不在 `ASSETS`，未 bump `SHELL` |
