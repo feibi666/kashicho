@@ -2128,6 +2128,10 @@ $('#back').onclick = () => {
   $('#player').classList.add('hidden');
   $('#list').classList.remove('hidden');
   stopLoop();
+  /* 回来必须重画：歌单是进播放页那一刻的 DOM，不重画的话这一趟听的时长、
+     刚点的「已学会」全都不会出现在列表里，除非整体重开 App */
+  flushStats();
+  renderList();
 };
 
 $('#fab').onclick = () => {
@@ -2710,11 +2714,13 @@ function paintLearned(){
   b.classList.toggle('on', on);
 }
 
-/* 时长文案：不到 1 小时只写分钟，过了才带 h */
+/* 时长文案：不到 1 小时只写分钟，过了才带 h；不足 1 分钟写秒，
+   否则刚听一会儿一直是「总0m」，看着像压根没统计 */
 function statText(sec){
   sec = Math.floor(sec || 0);
   if(!(sec > 0)) return '';
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if(!h && !m) return '总' + sec + 's';
   return h ? ('总' + h + 'h' + m + 'm') : ('总' + m + 'm');
 }
 let lastStatTxt = '';
