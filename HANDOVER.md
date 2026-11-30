@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-11-30 夜 · 对应提交 `c4000f3` · 线上 `SHELL v25` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-11-30 夜 · 对应提交 `d559523` · 线上 `SHELL v26` / `DICT v4` / Worker `?v=13`
 >
 > ✅ v17–v22 那一批 proto 改动（居中跟随、屏幕常亮、只标汉字、释义点线、字典形释义、吸收闸门）
 > 已于 `edd08a0` 全部同步进 `index.html`。但**当时上线后真机全都没生效**，真因是 SW 缓存策略（§5.8），
@@ -19,7 +19,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `c4000f3`（`SHELL v25`，含释义分层 / 字号 / 已学会 / 收听时长；proto 已回同步，差异 4/32） |
+| 当前 HEAD | `d559523`（`SHELL v26`，含释义分层 / 字号 / 已学会 / 收听时长，返回歌单会重画） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -93,7 +93,7 @@
 | 回到当前句 | `#fab` | `centerCur()`，`follow` 标志 |
 | 锁屏 / 通知栏 | — | `msBind()` / `msSetMetadata()` / `msSetPos()` / `msSetState()` |
 | 已学会 | `.song .badge.lr` / `#pLearned` | `toggleLearned()`，存 `learned`；列表点徽章不打开歌（`stopPropagation`） |
-| 累计收听时长 | `.song .ar .ms` / `#pStat` | `statTick()` 加、`flushStats()` 落盘；只统计时长，不记次数 |
+| 累计收听时长 | `.song .ar .ms` / `#pStat` | `statTick()` 加、`flushStats()` 落盘；只统计时长，不记次数。文案 `总7s`（不足 1 分钟带秒）/ `总12m` / `总3h12m` |
 
 ---
 
@@ -380,6 +380,8 @@ Copy-Item index.html proto.html -Force
 | 勾「同时套用到其他歌」有的歌没变 | 按设计：只写进「歌词里确实出现该词形」的歌，且已有不同读音的不覆盖 |
 | 锁屏 / 通知栏没有媒体卡片 | 代码要齐：`metadata`（artwork 必须**绝对 URL**）、`prev/nexttrack`、`setPositionState`、`playbackState`。齐了还没有 → 查系统（§9） |
 | 卡片出来一会儿又消失 | ① 切歌设了 `playbackState='none'`（主动撤卡）；② 系统「固定媒体播放器」没开；③ Chrome 电池是「优化」，锁屏后后台被冻结 |
+| 歌单里看不到收听时长 / 刚点的「已学会」 | `#back` 原来只切页面不重画，列表还是进播放页那一刻的 DOM。`d559523` 起在 `#back` 里 `flushStats()` + `renderList()`。**凡是在播放页改的东西（时长、标记）都得靠这次重画带到列表**，以后加类似状态别忘了 |
+| 听了半分钟还是「总0m」 | 早期 `statText` 只到分钟。`d559523` 起不足 1 分钟显示 `总7s` |
 
 ---
 
@@ -601,3 +603,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `45bc83e` | 修「正式版改完怎么都不生效」：`sw.js` 导航请求改网络优先 + `cache:'reload'`、precache 逐条绕 HTTP 缓存、注册加 `updateViaCache:'none'` 与主动 `update()`、新增 `?flush` 自救入口（`SHELL v24`） |
 | `2853107` | 释义改两层（`rec.gloss` 本歌为默认，勾「适用全部歌曲」才进全局表）、歌词 18.5px + 行高改 px 保持行距、译文 14px、歌单/播放页加「已学会」标记、每首累计收听时长（`总3h12m`，只记时长不记次数）（`SHELL v25`） |
 | `c4000f3` | v25 回同步进 `proto.html`（此前只在正式版做），差异回到只剩环境自检条的 4/32；`proto.html` 不在 `ASSETS`，未 bump `SHELL` |
+| `d559523` | 修「歌单不显示收听时长」：`#back` 补 `flushStats()` + `renderList()`（此前返回不重画，整份列表是进播放页那一刻的 DOM）；`statText` 不足 1 分钟改为 `总7s`（原 `总0m` 看着像没统计）（`SHELL v26`） |
