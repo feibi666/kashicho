@@ -186,7 +186,9 @@ input[type=text]::placeholder{color:var(--faint)}
 .qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .qrow .qt{flex:1;min-width:0}
 .qrow .qi{font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qrow .qa{font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
+.qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .qrow .qb{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
 .qrow .qb.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
 .qrow.on{background:var(--accent-soft)}
@@ -2038,11 +2040,14 @@ function renderQueue(){
     const s = songs[idx];
     if(!s) return;
     const p = prettyName(s.name);
+    /* 副标题行同歌单：左边歌手、右边累计时长。歌名和徽章都不许把这一行挤掉 */
+    const qms = statText(STATS[s.name]);
     html += '<div class="qrow' + (s.name === cn ? ' on' : '') + '" data-i="' + idx + '">' +
       '<div class="qn">' + (k + 1) + '</div>' +
       '<div class="qt"><div class="qi">' + esc(p.title) + '</div>' +
-      (p.artist ? '<div class="qa">' + esc(p.artist) + '</div>' : '') +
-      '</div>' + (isLearned(s.name) ? '<div class="qb lr">✓</div>' : '') +
+      '<div class="qa"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
+      (qms ? '<span class="ms">' + qms + '</span>' : '') + '</div></div>' +
+      (isLearned(s.name) ? '<div class="qb lr">✓</div>' : '') +
       '<div class="qb bd hidden">词</div></div>';
   });
   box.innerHTML = html;
