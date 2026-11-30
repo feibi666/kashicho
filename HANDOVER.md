@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-11-30 夜 · 对应提交 `d559523` · 线上 `SHELL v26` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-11-30 夜 · 对应提交 `204b17b` · 线上 `SHELL v27` / `DICT v4` / Worker `?v=13`
 >
 > ✅ v17–v22 那一批 proto 改动（居中跟随、屏幕常亮、只标汉字、释义点线、字典形释义、吸收闸门）
 > 已于 `edd08a0` 全部同步进 `index.html`。但**当时上线后真机全都没生效**，真因是 SW 缓存策略（§5.8），
@@ -19,7 +19,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `d559523`（`SHELL v26`，含释义分层 / 字号 / 已学会 / 收听时长，返回歌单会重画） |
+| 当前 HEAD | `204b17b`（`SHELL v27`，含释义分层 / 字号 / 已学会 / 收听时长，歌单与播放列表都显示时长） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -93,7 +93,7 @@
 | 回到当前句 | `#fab` | `centerCur()`，`follow` 标志 |
 | 锁屏 / 通知栏 | — | `msBind()` / `msSetMetadata()` / `msSetPos()` / `msSetState()` |
 | 已学会 | `.song .badge.lr` / `#pLearned` | `toggleLearned()`，存 `learned`；列表点徽章不打开歌（`stopPropagation`） |
-| 累计收听时长 | `.song .ar .ms` / `#pStat` | `statTick()` 加、`flushStats()` 落盘；只统计时长，不记次数。文案 `总7s`（不足 1 分钟带秒）/ `总12m` / `总3h12m` |
+| 累计收听时长 | `.song .ar .ms` / `.qrow .qa .ms` / `#pStat` | `statTick()` 加、`flushStats()` 落盘；只统计时长，不记次数。歌单、播放列表抽屉、播放页三处都显示。文案 `总7s`（不足 1 分钟带秒）/ `总12m` / `总3h12m` |
 
 ---
 
@@ -604,3 +604,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `2853107` | 释义改两层（`rec.gloss` 本歌为默认，勾「适用全部歌曲」才进全局表）、歌词 18.5px + 行高改 px 保持行距、译文 14px、歌单/播放页加「已学会」标记、每首累计收听时长（`总3h12m`，只记时长不记次数）（`SHELL v25`） |
 | `c4000f3` | v25 回同步进 `proto.html`（此前只在正式版做），差异回到只剩环境自检条的 4/32；`proto.html` 不在 `ASSETS`，未 bump `SHELL` |
 | `d559523` | 修「歌单不显示收听时长」：`#back` 补 `flushStats()` + `renderList()`（此前返回不重画，整份列表是进播放页那一刻的 DOM）；`statText` 不足 1 分钟改为 `总7s`（原 `总0m` 看着像没统计）（`SHELL v26`） |
+| `204b17b` | 播放列表抽屉也显示每首累计时长：`renderQueue()` 副标题行改成「歌手 + 右端 `总Xm`」，与歌单同一套 `.aa` / `.ms` 结构；歌手那行改成常驻，没有歌手时高度也不再跳（`SHELL v27`） |
