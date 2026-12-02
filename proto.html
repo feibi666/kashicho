@@ -55,9 +55,13 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* ---------- 播放页：歌词在上，控制区整体沉底 ---------- */
 .dock{flex:none;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(27,26,23,.045)}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
-/* 「歌名–歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定 */
-.npinfo .tt{flex:1;min-width:0;font-size:13px;line-height:1.4;overflow:hidden;display:-webkit-box;
+/* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
+   歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
+.npinfo .tt{flex:1;min-width:0;font-size:13px;line-height:1.45;overflow:hidden;display:-webkit-box;
   -webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+.npinfo .tt .nm{font-weight:600;color:var(--fg)}
+.npinfo .tt .sep{color:var(--faint);font-weight:400;margin:0 2px}
+.npinfo .tt .sub{color:var(--muted);font-weight:400}
 .npinfo .st{flex:none;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 .ctrl{display:flex;align-items:center;justify-content:center;gap:26px;padding:0 14px 2px;position:relative;z-index:8}
@@ -65,15 +69,14 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .navbtn{flex:none;width:26px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--fg)}
 .navbtn:active{opacity:.45}
 .navbtn svg{display:block}
-/* 控制行右端一列：已学会徽章在上，累计时长在下。绝对定位而不是塞进 flex 流，
-   否则播放键会被顶偏、不再居中 */
-.pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;
-  align-items:flex-end;gap:2px}
-/* 已学会：两个状态文字不同但宽度接近（学习中 / ✓ 已学会），右对齐所以不会左右跳 */
-.pside .lrn{font-size:10px;line-height:1.5;padding:1px 6px;border:1px solid var(--line);border-radius:999px;
-  color:var(--faint);background:transparent;white-space:nowrap;min-width:52px;text-align:center;transition:color .12s,border-color .12s,background .12s}
+/* 控制行右端：已学会徽章 + 累计时长，排成一行贴右边缘。
+   绝对定位而不是塞进 flex 流，否则播放键会被顶偏、不再居中 */
+.pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px}
+/* 已学会：两个状态都常驻、颜色不同（灰 / 绿），右对齐所以换字不会左右跳 */
+.pside .lrn{font-size:10px;line-height:1.5;padding:1px 5px;border:1px solid var(--line);border-radius:999px;
+  color:var(--faint);background:transparent;white-space:nowrap;text-align:center;transition:color .12s,border-color .12s,background .12s}
 .pside .lrn.on{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3}
-.pstat{font-size:10px;line-height:1.3;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
@@ -1351,10 +1354,19 @@ function nameOf(name){
   };
 }
 
-/* 播放页标题那一行：歌名–歌手（出处），缺谁省谁，不会留下空括号 */
+/* 播放页标题那一行：歌名--歌手（出处），缺谁省谁，不会留下空括号。
+   nameHTML 版本额外分三段（歌名 / 分隔符 / 歌手出处），好让歌名加粗、
+   歌手与出处转灰——同字号下也能一眼分出哪段是歌名 */
 function nameLine(name){
   const n = nameOf(name);
-  return n.title + (n.artist ? '–' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+  return n.title + (n.artist ? '--' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+}
+function nameHTML(name){
+  const n = nameOf(name);
+  let h = '<span class="nm">' + esc(n.title) + '</span>';
+  if(n.artist) h += '<span class="sep">--</span><span class="sub">' + esc(n.artist) + '</span>';
+  if(n.from) h += '<span class="sub">（' + esc(n.from) + '）</span>';
+  return h;
 }
 
 /* 播放列表副行：歌手（出处），两者都没有就是空 */
@@ -1643,7 +1655,7 @@ async function openSong(i, opts){
   paintLearned();
   paintStat();
   if(!$('#qSheet').classList.contains('hidden')) renderQueue();
-  $('#pTitle').textContent = nameLine(s.name);
+  $('#pTitle').innerHTML = nameHTML(s.name);
   /* 切歌立刻换掉媒体卡片上的歌名：ncm 要解密、flac 要读一会儿，
      不先改的话锁屏上还挂着上一首的名字 */
   msSetMetadata(s.name);
@@ -1672,7 +1684,7 @@ async function openSong(i, opts){
     try{
       const got = await ncmAsPlayable(file, s.name);
       file = got.blob;
-      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').textContent = got.meta.musicName;
+      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').innerHTML = '<span class="nm">' + esc(got.meta.musicName) + '</span>';
     }catch(e){
       $('#lyrics').innerHTML = '<div class="empty">这个 ncm 解不开：' + esc(e.message || e) + '<br>换 mp3/flac 试试</div>';
       toast('ncm 解密失败');
@@ -2147,7 +2159,7 @@ function closeName(){ $('#nameSheet').classList.add('hidden'); }
 /* 改完要把所有露脸的地方一起刷新：标题、歌单、播放列表（开着才重画）、锁屏卡片 */
 function paintName(){
   if(!cur) return;
-  $('#pTitle').textContent = nameLine(cur.name);
+  $('#pTitle').innerHTML = nameHTML(cur.name);
   msSetMetadata(cur.name);
   if(songs.length) renderList();
   if(!$('#qSheet').classList.contains('hidden')) renderQueue();
@@ -2851,13 +2863,13 @@ async function toggleLearned(name){
   await DB.set('learned', LEARNED).catch(()=>{});
   return !!LEARNED[name];
 }
-/* 播放页那个徽章：没标记时是「学习中」，标记后才是「✓ 已学会」。
-   两个状态都常驻，只换文字和颜色，位置不动 */
+/* 播放页那个徽章：没标记时是「学习中」，标记后才是「已学会」。
+   两个状态都常驻，只换文字和颜色；都是三字，宽度一致，切换时左端不抖 */
 function paintLearned(){
   const b = $('#pLearned');
   if(!b) return;
   const on = !!(cur && isLearned(cur.name));
-  b.textContent = on ? '✓ 已学会' : '学习中';
+  b.textContent = on ? '已学会' : '学习中';
   b.classList.toggle('on', on);
 }
 
@@ -2949,7 +2961,7 @@ async function runDemo(){
     ['ただ君の声を　覚えていたい','只想记住你的声音']
   ];
   cur = { name: 'demo.mp3', rec: null, url: '' };
-  $('#pTitle').textContent = '夜明けの歌';
+  $('#pTitle').innerHTML = '<span class="nm">夜明けの歌</span>';
   /* 只为在预览里看清「总3h12m」和已学会徽章的排版，不落盘 */
   STATS['demo.mp3'] = 3 * 3600 + 12 * 60;
   LEARNED['demo.mp3'] = 1;

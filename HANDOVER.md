@@ -303,7 +303,13 @@ if(isHtml){
 ---
 
 ## 6. 发版流程（固定）
-1. 改代码
+
+> **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
+> 改完跑语法自检 → 提交推送，请用户在 `https://feibi666.github.io/kashicho/proto.html` 上验收。
+> **用户明确说「发布」之后**才做 §6.1 同步到 `index.html` 并 bump `SHELL`。
+> 只改 proto 不 bump `SHELL`：它不在 `ASSETS` 里，且所有 `.html` 走网络优先，改完立即生效。
+
+1. 改代码（默认改 `proto.html`）
 2. 动了 `dict-worker.js` → `index.html` 里的 `?v=N` 加一
 3. 动了 `index.html` / `sw.js` → `sw.js` 的 `SHELL` 加一
 4. 语法自检（内联脚本要先抽出来）：
@@ -323,7 +329,7 @@ if(isHtml){
 7. 等 50–60 秒，抓线上核对。**用 ASCII 标记匹配**（`msSetState('paused')`、`kashicho-shell-v16`），别用中文，PowerShell 会乱码
 8. 告诉用户：把主屏图标那个窗口**整个划掉再打开**（或杀掉 Chrome），可能要两次才换到新版
 
-### 6.1 原型 → 正式版同步
+### 6.1 原型 → 正式版同步（用户说「发布」时才做）
 
 业务代码必须**逐字一致**，唯一允许的差异是 envbar。
 
