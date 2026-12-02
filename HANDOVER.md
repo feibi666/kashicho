@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-02 夜 · 对应提交 `f0c74e2` · 线上 `SHELL v28` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-02 深夜 · 对应提交 `3110e73` · 线上 `SHELL v29` / `DICT v4` / Worker `?v=13`
 >
 > ✅ v17–v22 那一批 proto 改动（居中跟随、屏幕常亮、只标汉字、释义点线、字典形释义、吸收闸门）
 > 已于 `edd08a0` 全部同步进 `index.html`。但**当时上线后真机全都没生效**，真因是 SW 缓存策略（§5.8），
@@ -19,7 +19,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `f0c74e2`（`SHELL v28`，含释义分层 / 字号 / 已学会 / 收听时长 / 可改歌名 / 循环复位） |
+| 当前 HEAD | `3110e73`（`SHELL v29`，含释义分层 / 字号 / 已学会 / 收听时长 / 可改歌名 / 循环复位 / 标题两行） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -95,7 +95,7 @@
 | 进度条右侧 `n/N` | `#qBtn` | 队列抽屉 `#qSheet` |
 | 回到当前句 | `#fab` | `centerCur()`，`follow` 标志 |
 | 锁屏 / 通知栏 | — | `msBind()` / `msSetMetadata()` / `msSetPos()` / `msSetState()` |
-| 已学会 | `.song .badge.lr` / `#pLearned` | `toggleLearned()`，存 `learned`；列表点徽章不打开歌（`stopPropagation`） |
+| 已学会 | `.song .badge.lr` / `.pside .lrn` | `toggleLearned()`，存 `learned`；列表点徽章不打开歌（`stopPropagation`）。播放页徽章**常驻**：未标记 `学习中`（灰）、标记后 `✓ 已学会`（绿），位于控制行右端、时长上方 |
 | 累计收听时长 | `.song .ar .ms` / `.qrow .qa .ms` / `#pStat` | `statTick()` 加、`flushStats()` 落盘；只统计时长，不记次数。歌单、播放列表抽屉、播放页三处都显示。文案 `总7s`（不足 1 分钟带秒）/ `总12m` / `总3h12m` |
 | 改歌名 / 歌手 / 出处 | `#pTitle`（播放页标题，点它） | `openName()` → `saveName()`，存 `meta`；`nameLine()` 拼标题、`nameSub()` 拼副行。改完 `paintName()` 一次刷标题 + 歌单 + 播放列表 + 锁屏。**播放列表改走右下角 `n/N`**，标题栏腾给改名 |
 
@@ -614,3 +614,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `d559523` | 修「歌单不显示收听时长」：`#back` 补 `flushStats()` + `renderList()`（此前返回不重画，整份列表是进播放页那一刻的 DOM）；`statText` 不足 1 分钟改为 `总7s`（原 `总0m` 看着像没统计）（`SHELL v26`） |
 | `204b17b` | 播放列表抽屉也显示每首累计时长：`renderQueue()` 副标题行改成「歌手 + 右端 `总Xm`」，与歌单同一套 `.aa` / `.ms` 结构；歌手那行改成常驻，没有歌手时高度也不再跳（`SHELL v27`） |
 | `f0c74e2` | 歌名栏改成 `歌名–歌手（出处）`：点播放页标题弹 `#nameSheet` 三个输入框，存 `meta`；`nameLine()` / `nameSub()` 统一拼接，歌单、播放列表、锁屏（`album` 取出处）一起刷新；没手填时 ncm 自带 `musicName` 才生效。单曲循环改走 `restartSong()`（高亮回第一句 + 回顶 + 跟随重开），`syncCur` 前奏 clamp 到第 1 句，`centerCur` 滚动保护改按距离给时长（`SHELL v28`） |
+| `3110e73` | 播放页标题挤不下：已学会徽章从 `.npinfo` 移出，与控制行右端时长合成 `.pside` 一列（徽章上、时长下，绝对定位不干扰播放键居中）；`.npinfo .tt` 改 `-webkit-line-clamp:2`，长标题换两行不再省略；徽章两态常驻，未标记显示 `学习中`（原来的灰），标记后 `✓ 已学会`（绿）（`SHELL v29`） |
