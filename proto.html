@@ -191,12 +191,12 @@ input[type=text]::placeholder{color:var(--faint)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* ---------- 封面面板里的大图预览 ---------- */
-/* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的 */
-.cvbig{flex:none;align-self:center;width:184px;height:184px;border-radius:12px;overflow:hidden;
+/* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的。
+   300 是常规手机的目标尺寸；窄屏按 80vw、矮屏按 44vh 收，免得把按钮挤出面板 */
+.cvbig{flex:none;align-self:center;width:min(300px,80vw,44vh);aspect-ratio:1/1;border-radius:12px;overflow:hidden;
   background:var(--surf);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
   color:var(--faint);font-size:12px;line-height:1.4;text-align:center}
 .cvbig img{width:100%;height:100%;object-fit:cover;display:block}
-@media (max-height:680px){.cvbig{width:150px;height:150px}}
 
 /* ---------- 歌名编辑 ---------- */
 .nmrow{display:flex;align-items:center;gap:8px}
