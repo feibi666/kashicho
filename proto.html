@@ -190,6 +190,14 @@ input[type=text]::placeholder{color:var(--faint)}
 .btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 
+/* ---------- 封面面板里的大图预览 ---------- */
+/* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的 */
+.cvbig{flex:none;align-self:center;width:184px;height:184px;border-radius:12px;overflow:hidden;
+  background:var(--surf);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  color:var(--faint);font-size:12px;line-height:1.4;text-align:center}
+.cvbig img{width:100%;height:100%;object-fit:cover;display:block}
+@media (max-height:680px){.cvbig{width:150px;height:150px}}
+
 /* ---------- 歌名编辑 ---------- */
 .nmrow{display:flex;align-items:center;gap:8px}
 .nmrow label{flex:none;width:32px;font-size:12px;color:var(--muted)}
@@ -485,6 +493,7 @@ input[type=text]::placeholder{color:var(--faint)}
   <div class="inner">
     <h2>封面</h2>
     <div class="hint">文件里自带封面（ncm / mp3 / flac）会自动显示，这里只是补那些没有的。<br>贴网易云这首歌的分享链接，或者直接填歌曲 ID。</div>
+    <div class="cvbig" id="cvBig"><img id="cvBigImg" alt="" class="hidden"><span id="cvBigPh">还没有封面</span></div>
     <div class="nmrow"><label>链接</label><input type="text" id="cvInput" placeholder="https://music.163.com/song?id=…" autocomplete="off" spellcheck="false"></div>
     <div class="hint" id="cvStatus"></div>
     <div class="row">
@@ -1141,7 +1150,6 @@ function onWordTap(w){
   renderWsWords();
   if(wsMode === 'read'){
     paintRd();
-    $('#rdInput').focus();
     return;
   }
   /* 这里只放原文：输入行宽度有限（32% 上限），塞「（原形 …）」会被省略号截掉。
@@ -1151,7 +1159,6 @@ function onWordTap(w){
   $('#glAll').checked = false;
   paintGl();
   $('#glInput').value = glossOf(w);
-  $('#glInput').focus();
 }
 
 /* 卡片上的来源标记：本歌 / 全部。删了本歌那条却还有释义时，靠它解释为什么还在 */
@@ -2186,7 +2193,6 @@ function openName(){
   $('#nmArtist').value = n.artist || '';
   $('#nmFrom').value = n.from || '';
   $('#nameSheet').classList.remove('hidden');
-  setTimeout(() => { try{ $('#nmTitle').focus(); $('#nmTitle').select(); }catch(e){} }, 60);
 }
 function closeName(){ $('#nameSheet').classList.add('hidden'); }
 
@@ -2448,7 +2454,6 @@ async function persistRec(){
 /* ================= 歌词录入 ================= */
 function openSheet(){
   $('#sheet').classList.remove('hidden');
-  setTimeout(() => $('#lyrInput').focus(), 120);
 }
 $('#btnCancel').onclick = () => $('#sheet').classList.add('hidden');
 
@@ -2916,6 +2921,22 @@ async function coverFromFile(file){
   }catch(e){ return null; }
 }
 
+/* 封面面板里的大图：和底部那颗同一张，只是放大给你看清楚 */
+function paintBigCover(url){
+  const img = $('#cvBigImg'), ph = $('#cvBigPh');
+  if(!img) return;
+  img.onerror = () => { img.classList.add('hidden'); img.removeAttribute('src'); if(ph) ph.classList.remove('hidden'); };
+  if(url){
+    img.src = url;
+    img.classList.remove('hidden');
+    if(ph) ph.classList.add('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    if(ph) ph.classList.remove('hidden');
+  }
+}
+
 function paintCover(url, name){
   if(COV.url && COV.url !== url && COV.url.indexOf('blob:') === 0){
     try{ URL.revokeObjectURL(COV.url); }catch(e){}
@@ -2934,6 +2955,9 @@ function paintCover(url, name){
     img.classList.add('hidden');
     if(ph) ph.classList.remove('hidden');
   }
+  /* 面板正开着（比如刚换完封面）就跟着一起换，不用关掉重开 */
+  const cs = $('#coverSheet');
+  if(cs && !cs.classList.contains('hidden')) paintBigCover(url);
 }
 
 /* ncmCover：ncm 解密时顺手切出来的图；file：普通音频文件，用来现抠 */
@@ -2981,8 +3005,9 @@ function openCover(){
   covEdit = cur.name;
   $('#cvInput').value = '';
   $('#cvStatus').textContent = '';
+  /* 打开时先照一张当前封面的大图；没封面就显示占位文字 */
+  paintBigCover((COV && COV.name === cur.name) ? COV.url : '');
   $('#coverSheet').classList.remove('hidden');
-  setTimeout(() => { try{ $('#cvInput').focus(); }catch(e){} }, 60);
 }
 $('#pCover').onclick = openCover;
 $('#cvCancel').onclick = () => $('#coverSheet').classList.add('hidden');
@@ -3017,8 +3042,9 @@ $('#cvGo').onclick = async () => {
     }
     await DB.set('cover:' + name, { u: url }).catch(()=>{});
     if(cur && cur.name === name) paintCover(url, name);
-    $('#coverSheet').classList.add('hidden');
-    toast('封面已更新');
+    else paintBigCover(url);
+    /* 不关面板：换完就地看大图确认，确认对了再点「取消」 */
+    $('#cvStatus').textContent = '已换好，点「取消」关掉。';
   }finally{
     $('#cvGo').disabled = false;
   }
