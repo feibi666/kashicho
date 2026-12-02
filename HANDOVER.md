@@ -114,6 +114,7 @@
 | `stats` | `{ 歌名: 累计秒数 }` | 累计收听时长。同上，一条汇总，10 秒落一次盘 |
 | `meta` | `{ 歌名: { t, a, f } }` | 手改的 歌名 / 歌手 / 出处（JS 里变量叫 `NAMES`，**别叫 `META`**，那个名字被歌词元信息正则占了）。有这条就完全按它显示，空字段就是空 |
 | `lyr:<歌名>` | 见下 | 每首歌一份歌词记录 |
+| `cover:<歌名>` | `{ b: Blob }` 或 `{ u: '图片URL' }` | 封面。`b` 是从音频文件里抠出来的图（ncm 解密时拿的 / mp3 APIC / flac PICTURE / m4a covr），`u` 是贴链接换来的网易云图片地址。**不进备份** |
 | `pos:<歌名>` | `number` | 播放秒数，< 3 秒视为没有 |
 | `read_legacy` | `{ 词形: 假名 }` | 旧版全局读音，**已作废**，只留档 |
 
@@ -396,6 +397,9 @@ Copy-Item index.html proto.html -Force
 | 单曲循环重开后歌词高亮停在最后一句，得手动点 | `ended` 只把 `currentTime` 拉回 0，没碰歌词状态。`f0c74e2` 起走 `restartSong()`：高亮回第一句 + `jumpTop()` + `follow = true` + `startTick()` |
 | 前奏里一行高亮都没有 | `syncCur` 会算出 `idx = -1`。`f0c74e2` 起 clamp 到 0，前奏停在第 1 句 |
 | 长距离回顶后跟随被关掉（高亮往下走、视口不动） | `centerCur` 的滚动保护原来固定 1.2 秒，长动画没走完就松手，后续 scroll 被当手指滑动。现按距离给时长（700ms + 距离，上限 2.5s） |
+| 拿歌曲 id 去镜像换封面，图全是 404 | `types=pic` 的 `id` 参数要的是**图片 id**，喂歌曲 id 它不查库、直接拼成 `.../<歌曲id>.jpg` 返回（`1822869564.jpg` 实测 404）。要么先 `types=search` 按歌名搜、**按 id 对上那条**再取它的 `pic_id`，要么用官方 `api/song/detail` 拿 `album.picUrl`（但那个不返 CORS 头、也不认 `callback`，静态页读不到） |
+| 封面解析出来是偏移的乱码（flac） | `p += rd()` 这种复合赋值会**先读 p 的旧值**再算右值，rd 自己走的 4 字节白丢了。要写成 `const n = rd(); p += n;` |
+| 无头截图量 390px 尺寸不对 | 除了 `--window-size` 不可靠（§8.3），**无头 Edge 里 `?demo` 也常常没跑到**：`/json/list` 里第一个 page 不一定是你的页。可靠做法是 CDP 连上任意 page target → `Page.navigate` 到目标 URL → `Emulation.setDeviceMetricsOverride(390×844, dsf 2, mobile)` |
 
 ---
 
@@ -585,6 +589,7 @@ python -m http.server 8765 --bind 127.0.0.1
 - 文件夹授权不跨会话，每次重开要点一次「允许」
 - PWA 无法常驻媒体通知（§9）
 - 网易云译文依赖第三方镜像，可能失效
+- 封面存在 IndexedDB 的 `cover:<文件名>`（Blob 或图片 URL）。**备份/恢复不含封面**（塞进 JSON 会让体积炸开），换机后重新读文件即可自愈；只有「贴链接取的」那些会丢
 
 **如果以后还要做**（按性价比排序）
 
@@ -621,3 +626,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `204b17b` | 播放列表抽屉也显示每首累计时长：`renderQueue()` 副标题行改成「歌手 + 右端 `总Xm`」，与歌单同一套 `.aa` / `.ms` 结构；歌手那行改成常驻，没有歌手时高度也不再跳（`SHELL v27`） |
 | `f0c74e2` | 歌名栏改成 `歌名–歌手（出处）`：点播放页标题弹 `#nameSheet` 三个输入框，存 `meta`；`nameLine()` / `nameSub()` 统一拼接，歌单、播放列表、锁屏（`album` 取出处）一起刷新；没手填时 ncm 自带 `musicName` 才生效。单曲循环改走 `restartSong()`（高亮回第一句 + 回顶 + 跟随重开），`syncCur` 前奏 clamp 到第 1 句，`centerCur` 滚动保护改按距离给时长（`SHELL v28`） |
 | `3110e73` | 播放页标题挤不下：已学会徽章从 `.npinfo` 移出，与控制行右端时长合成 `.pside` 一列（徽章上、时长下，绝对定位不干扰播放键居中）；`.npinfo .tt` 改 `-webkit-line-clamp:2`，长标题换两行不再省略；徽章两态常驻，未标记显示 `学习中`（原来的灰），标记后 `✓ 已学会`（绿）（`SHELL v29`） |
+| `fda8287` | 控制行加封面：`#pCover` 绝对定位在「‹」和 ⏮ 之间（390px 下 65–107，42×42、圆角 6），不占 flex 流所以播放键不倒。封面三条来源：ncm 解密时 `ncmDecode` 已经切好的 `r.cover`、mp3 的 ID3v2 `APIC`、flac 的 `PICTURE`、m4a/aac 的 `covr`（`coverFromFile`）；取不到显示音符占位，点它弹 `#coverSheet` 贴网易云链接兜底。缓存存 `cover:<文件名>`（Blob 或 URL），备份不含封面。**未 bump `SHELL`**（只改 proto） |
