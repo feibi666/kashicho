@@ -174,6 +174,12 @@ input[type=text]::placeholder{color:var(--faint)}
 .btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 
+/* ---------- 歌名编辑 ---------- */
+.nmrow{display:flex;align-items:center;gap:8px}
+.nmrow label{flex:none;width:32px;font-size:12px;color:var(--muted)}
+.nmrow input{flex:1;min-width:0}
+#pTitle{cursor:pointer}
+
 /* ---------- 播放列表 ---------- */
 .qinner{max-height:74%;padding:12px 0 0;gap:6px}
 .qhead{display:flex;align-items:center;gap:10px;padding:0 16px 4px}
@@ -424,6 +430,22 @@ input[type=text]::placeholder{color:var(--faint)}
       <span class="sp"></span>
       <button class="btn" id="ntCancel">取消</button>
       <button class="btn primary" id="ntGo">取时间轴与译文</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="nameSheet">
+  <div class="inner">
+    <h2>歌名 / 歌手 / 出处</h2>
+    <div class="hint">出处填作品名（动画、影视、游戏都行），<b>留空就不显示括号</b>。保存后播放页标题、歌单、播放列表、锁屏会一起变。</div>
+    <div class="nmrow"><label>歌名</label><input type="text" id="nmTitle" maxlength="40" placeholder="旅人の唄" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>歌手</label><input type="text" id="nmArtist" maxlength="30" placeholder="大原ゆい子" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>出处</label><input type="text" id="nmFrom" maxlength="20" placeholder="无职转生" autocomplete="off" spellcheck="false"></div>
+    <div class="row">
+      <button class="btn" id="nmReset">还原</button>
+      <span class="sp"></span>
+      <button class="btn" id="nmCancel">取消</button>
+      <button class="btn primary" id="nmSave">保存</button>
     </div>
   </div>
 </div>
@@ -1297,6 +1319,35 @@ function prettyName(fn){
   return { title: s, artist: '' };
 }
 
+/* ================= 歌名 / 歌手 / 出处 ================= */
+/* 手改的信息存一条汇总记录：{ 文件名: { t:歌名, a:歌手, f:出处 } }。
+   有这条记录就**完全按它显示**（空字段就是空，方便把解析错的歌手清掉）；
+   没有就回到 prettyName 的文件名解析。三条都空等于删除这条记录 */
+let NAMES = {};
+
+function nameOf(name){
+  const p = prettyName(name || '');
+  const m = NAMES[name];
+  if(!m || typeof m !== 'object') return p;
+  return {
+    title: String(m.t || '').trim() || p.title,
+    artist: String(m.a || '').trim(),
+    from: String(m.f || '').trim()
+  };
+}
+
+/* 播放页标题那一行：歌名–歌手（出处），缺谁省谁，不会留下空括号 */
+function nameLine(name){
+  const n = nameOf(name);
+  return n.title + (n.artist ? '–' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+}
+
+/* 播放列表副行：歌手（出处），两者都没有就是空 */
+function nameSub(name){
+  const n = nameOf(name);
+  return n.artist ? (n.artist + (n.from ? '（' + n.from + '）' : '')) : n.from;
+}
+
 /* ================= 网易云 .ncm 解密 ================= */
 /* 全部在本地做，音频不出手机；解出的 blob 不落盘，随 objectURL 一起回收。
    格式依据 taurusxin/ncmdump 1.5.1（src/ncmcrypt.cpp），已用其 test.ncm 实测通过。
@@ -1504,7 +1555,7 @@ function renderList(){
   }
   box.innerHTML = '';
   songs.forEach((s, i) => {
-    const p = prettyName(s.name);
+    const p = nameOf(s.name);
     const el = document.createElement('div');
     el.className = 'song';
     const ms = statText(STATS[s.name]);
@@ -1559,8 +1610,7 @@ async function openSong(i, opts){
   paintLearned();
   paintStat();
   if(!$('#qSheet').classList.contains('hidden')) renderQueue();
-  const p = prettyName(s.name);
-  $('#pTitle').textContent = p.title;
+  $('#pTitle').textContent = nameLine(s.name);
   /* 切歌立刻换掉媒体卡片上的歌名：ncm 要解密、flac 要读一会儿，
      不先改的话锁屏上还挂着上一首的名字 */
   msSetMetadata(s.name);
@@ -1589,7 +1639,7 @@ async function openSong(i, opts){
     try{
       const got = await ncmAsPlayable(file, s.name);
       file = got.blob;
-      if(got.meta && got.meta.musicName) $('#pTitle').textContent = got.meta.musicName;
+      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').textContent = got.meta.musicName;
     }catch(e){
       $('#lyrics').innerHTML = '<div class="empty">这个 ncm 解不开：' + esc(e.message || e) + '<br>换 mp3/flac 试试</div>';
       toast('ncm 解密失败');
@@ -1772,6 +1822,9 @@ function syncCur(force){
   if(!lines.length) return;
   let idx = -1;
   for(let i = 0; i < lines.length; i++){ if(lines[i].t <= au.currentTime + 0.01) idx = i; else break; }
+  /* 前奏里（第一句还没到）就停在第 1 句：不这么兜的话整页一行高亮都没有，
+     看着像「歌词不动了」，还得手动点一下才回来 */
+  if(idx < 0) idx = 0;
   if(idx !== curIdx || force){ curIdx = idx; paintCur(); }
 }
 
@@ -1813,8 +1866,11 @@ function centerCur(){
   if(Math.abs(top - box.scrollTop) < 1){ endProgScroll(); return; }
   progScrolling = true;
   clearTimeout(progTimer);
-  /* 兜底：scrollend 不触发时（动画被吃掉）也能解除，别把用户滑动一直吞掉 */
-  progTimer = setTimeout(endProgScroll, 1200);
+  /* 兜底：scrollend 不触发时（动画被吃掉）也能解除，别把用户滑动一直吞掉。
+     按距离给时长：循环回顶常常要从最底部滚回顶部，固定 1.2 秒会在动画中途松手，
+     后面的 scroll 就被当成手指滑动，follow 一关，高亮往下走、视口却不动 */
+  const dist = Math.abs(top - box.scrollTop);
+  progTimer = setTimeout(endProgScroll, 700 + Math.min(1800, dist));
   box.scrollTo({ top, behavior: 'smooth' });
 }
 
@@ -2011,13 +2067,14 @@ function renderQueue(){
   queue.forEach((idx, k) => {
     const s = songs[idx];
     if(!s) return;
-    const p = prettyName(s.name);
-    /* 副标题行同歌单：左边歌手、右边累计时长。歌名和徽章都不许把这一行挤掉 */
+    const p = nameOf(s.name);
+    /* 副标题行同歌单：左边歌手（有出处就带上）、右边累计时长。歌名和徽章都不许把这一行挤掉 */
     const qms = statText(STATS[s.name]);
+    const qsub = nameSub(s.name);
     html += '<div class="qrow' + (s.name === cn ? ' on' : '') + '" data-i="' + idx + '">' +
       '<div class="qn">' + (k + 1) + '</div>' +
       '<div class="qt"><div class="qi">' + esc(p.title) + '</div>' +
-      '<div class="qa"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
+      '<div class="qa"><span class="aa">' + esc(qsub) + '</span>' +
       (qms ? '<span class="ms">' + qms + '</span>' : '') + '</div></div>' +
       (isLearned(s.name) ? '<div class="qb lr">✓</div>' : '') +
       '<div class="qb bd hidden">词</div></div>';
@@ -2041,8 +2098,60 @@ function openQueue(){
 }
 function closeQueue(){ $('#qSheet').classList.add('hidden'); }
 
+/* ================= 歌名编辑（点播放页标题） ================= */
+/* 打开播放列表改走右下角 n/N —— 标题栏腾出来给改名用 */
+function openName(){
+  if(!cur){ toast('先打开一首歌'); return; }
+  const n = nameOf(cur.name);
+  $('#nmTitle').value = n.title || '';
+  $('#nmArtist').value = n.artist || '';
+  $('#nmFrom').value = n.from || '';
+  $('#nameSheet').classList.remove('hidden');
+  setTimeout(() => { try{ $('#nmTitle').focus(); $('#nmTitle').select(); }catch(e){} }, 60);
+}
+function closeName(){ $('#nameSheet').classList.add('hidden'); }
+
+/* 改完要把所有露脸的地方一起刷新：标题、歌单、播放列表（开着才重画）、锁屏卡片 */
+function paintName(){
+  if(!cur) return;
+  $('#pTitle').textContent = nameLine(cur.name);
+  msSetMetadata(cur.name);
+  if(songs.length) renderList();
+  if(!$('#qSheet').classList.contains('hidden')) renderQueue();
+}
+
+async function saveName(t, a, f){
+  if(!cur) return;
+  const tt = String(t || '').trim(), aa = String(a || '').trim(), ff = String(f || '').trim();
+  if(tt || aa || ff) NAMES[cur.name] = { t: tt, a: aa, f: ff };
+  else delete NAMES[cur.name];
+  await DB.set('meta', NAMES).catch(()=>{});
+  paintName();
+}
+
+$('#nmSave').onclick = async () => {
+  await saveName($('#nmTitle').value, $('#nmArtist').value, $('#nmFrom').value);
+  closeName();
+  toast('已更新歌名');
+};
+$('#nmCancel').onclick = closeName;
+$('#nmReset').onclick = async () => {
+  if(!cur) return;
+  delete NAMES[cur.name];
+  await DB.set('meta', NAMES).catch(()=>{});
+  paintName();
+  openName();          /* 面板里回填成文件名解析的结果，确认一下就存 */
+  toast('已还原成文件名');
+};
+$('#nameSheet').onclick = e => { if(e.target.id === 'nameSheet') closeName(); };
+['nmTitle', 'nmArtist', 'nmFrom'].forEach(id => {
+  $('#' + id).addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){ ev.preventDefault(); $('#nmSave').click(); }
+  });
+});
+
 $('#qBtn').onclick = openQueue;
-$('#pTitle').onclick = openQueue;
+$('#pTitle').onclick = openName;
 $('#qClose').onclick = closeQueue;
 $('#qSheet').onclick = e => { if(e.target.id === 'qSheet') closeQueue(); };
 $('#qList').onclick = e => {
@@ -2065,11 +2174,28 @@ $('#modeMenu').onclick = e => {
 };
 document.addEventListener('click', () => $('#modeMenu').classList.add('hidden'));
 
+/* 从头再来（单曲循环、重播都走这里）。
+   只把 currentTime 拉回 0 是不够的：歌词高亮是靠 rAF 里的 syncCur 按时间反推的，
+   回 0 那一拍会落到「没有一句已开始」的中间态，视口也不会自己回去——
+   看到的就是「高亮还停在最后一句，得手动点一下」。所以这里把歌词状态一起复位：
+   高亮回第一句、视口回顶、跟随打开、tick 确保在跑 */
+function restartSong(){
+  try{ au.currentTime = 0; }catch(e){}
+  if(lines.length){
+    follow = true;
+    curIdx = 0;
+    jumpTop();          /* 瞬时回顶，顺手挡住这次 scroll 不被当成用户滑动 */
+    paintCur();         /* 上高亮 + 排一次居中 */
+  }
+  startTick();
+  au.play().catch(()=>{});
+}
+
 au.addEventListener('ended', () => {
   /* 没有队列可切（临时选了几首、只有一首）时，音频停了但状态还挂着 playing，
      卡片会显示成「正在播」却没有声音；明确改成 paused */
   if(!songs.length){ msSetState('paused'); return; }
-  if(mode === 'one'){ au.currentTime = 0; au.play().catch(()=>{}); return; }
+  if(mode === 'one'){ restartSong(); return; }
   playNext(true);
 });
 
@@ -2305,7 +2431,7 @@ const BAK_APP = 'kashicho';
 /* 把本机数据打成一份可序列化的包；导出用它，测试也用它 */
 async function buildBackup(){
   const keys = (await DB.keys()).filter(k => typeof k === 'string');
-  const out = { app: BAK_APP, ver: 1, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, prefs: {}, learned: {}, stats: {} };
+  const out = { app: BAK_APP, ver: 1, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, prefs: {}, learned: {}, stats: {}, meta: {} };
   for(const k of keys){
     if(k.indexOf('lyr:') === 0) out.lyrics[k.slice(4)] = await DB.get(k);
     else if(k.indexOf('pos:') === 0) out.pos[k.slice(4)] = await DB.get(k);
@@ -2313,6 +2439,7 @@ async function buildBackup(){
     /* 本歌释义躺在 lyr: 记录里，跟着整条走，不用单独处理 */
     else if(k === 'learned') out.learned = (await DB.get(k)) || {};
     else if(k === 'stats') out.stats = (await DB.get(k)) || {};
+    else if(k === 'meta') out.meta = (await DB.get(k)) || {};
     else if(k === 'allTr' || k === 'mode') out.prefs[k] = await DB.get(k);
   }
   return out;
@@ -2403,7 +2530,14 @@ async function doImport(overwrite){
       if(v > (STATS[k] || 0)){ STATS[k] = v; ns++; }
     }
     if(ns) await DB.set('stats', STATS).catch(()=>{});
+    /* 歌名：本机没改过的才补，自己起过的名字比备份里的更 trusted */
+    const M = j.meta || {};
+    let nm = 0;
+    for(const k of Object.keys(M)){ if(!NAMES[k]){ NAMES[k] = M[k]; nm++; } }
+    if(nm) await DB.set('meta', NAMES).catch(()=>{});
     mask(false);
+    if(songs.length) renderList();
+    if(cur) paintName();
     const parts = ['导入 ' + wrote + ' 首'];
     if(skipped) parts.push('跳过 ' + skipped + ' 首同名');
     toast(parts.join('，') + '。打开歌曲就能看到', 4200);
@@ -2604,12 +2738,12 @@ function msArtwork(){
 
 function msSetMetadata(name){
   if(!MS || !window.MediaMetadata) return;
-  const p = prettyName(name || (cur && cur.name) || '');
+  const n = nameOf(name || (cur && cur.name) || '');
   try{
     MS.metadata = new MediaMetadata({
-      title: p.title || '歌詞帳',
-      artist: p.artist || '歌詞帳',
-      album: '歌詞帳',
+      title: n.title || '歌詞帳',
+      artist: n.artist || '歌詞帳',
+      album: n.from || '歌詞帳',
       artwork: msArtwork()
     });
   }catch(e){}
@@ -2672,8 +2806,10 @@ let LEARNED = {}, STATS = {};
 async function loadMeta(){
   const l = await DB.get('learned').catch(()=>null);
   const s = await DB.get('stats').catch(()=>null);
+  const m = await DB.get('meta').catch(()=>null);
   LEARNED = (l && typeof l === 'object') ? l : {};
   STATS  = (s && typeof s === 'object') ? s : {};
+  NAMES  = (m && typeof m === 'object') ? m : {};
 }
 function isLearned(name){ return !!(name && LEARNED[name]); }
 async function toggleLearned(name){
