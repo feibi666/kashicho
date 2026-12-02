@@ -55,9 +55,13 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* ---------- 播放页：歌词在上，控制区整体沉底 ---------- */
 .dock{flex:none;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(27,26,23,.045)}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
-/* 「歌名–歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定 */
-.npinfo .tt{flex:1;min-width:0;font-size:13px;line-height:1.4;overflow:hidden;display:-webkit-box;
+/* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
+   歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
+.npinfo .tt{flex:1;min-width:0;font-size:13px;line-height:1.45;overflow:hidden;display:-webkit-box;
   -webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+.npinfo .tt .nm{font-weight:600;color:var(--fg)}
+.npinfo .tt .sep{color:var(--faint);font-weight:400;margin:0 2px}
+.npinfo .tt .sub{color:var(--muted);font-weight:400}
 .npinfo .st{flex:none;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 .ctrl{display:flex;align-items:center;justify-content:center;gap:26px;padding:0 14px 2px;position:relative;z-index:8}
@@ -65,15 +69,24 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .navbtn{flex:none;width:26px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--fg)}
 .navbtn:active{opacity:.45}
 .navbtn svg{display:block}
-/* 控制行右端一列：已学会徽章在上，累计时长在下。绝对定位而不是塞进 flex 流，
-   否则播放键会被顶偏、不再居中 */
-.pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;
-  align-items:flex-end;gap:2px}
-/* 已学会：两个状态文字不同但宽度接近（学习中 / ✓ 已学会），右对齐所以不会左右跳 */
-.pside .lrn{font-size:10px;line-height:1.5;padding:1px 6px;border:1px solid var(--line);border-radius:999px;
-  color:var(--faint);background:transparent;white-space:nowrap;min-width:52px;text-align:center;transition:color .12s,border-color .12s,background .12s}
+/* 封面：塞在返回键「‹」和「上一首」中间那块空档里（390px 下大约 42–121）。
+   和 .back / .pside 一样绝对定位、不占 flex 流，否则居中的播放键会被顶偏。
+   左边界跟着中线走，窄屏用 max() 兜住，免得压到返回键 */
+.ctrl .cover{position:absolute;left:max(44px,calc(50% - 130px));top:50%;transform:translateY(-50%);
+  width:42px;height:42px;border-radius:6px;overflow:hidden;background:var(--surf);
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  padding:0;font-size:16px;line-height:1;color:var(--faint)}
+.ctrl .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.ctrl .cover:active{opacity:.7}
+@media (max-width:350px){.ctrl .cover{width:34px;height:34px;left:42px}}
+/* 控制行右端：已学会徽章 + 累计时长，排成一行贴右边缘。
+   绝对定位而不是塞进 flex 流，否则播放键会被顶偏、不再居中 */
+.pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px}
+/* 已学会：两个状态都常驻、颜色不同（灰 / 绿），右对齐所以换字不会左右跳 */
+.pside .lrn{font-size:10px;line-height:1.5;padding:1px 5px;border:1px solid var(--line);border-radius:999px;
+  color:var(--faint);background:transparent;white-space:nowrap;text-align:center;transition:color .12s,border-color .12s,background .12s}
 .pside .lrn.on{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3}
-.pstat{font-size:10px;line-height:1.3;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
@@ -176,6 +189,14 @@ input[type=text]::placeholder{color:var(--faint)}
 .sheet .row .sp{flex:1}
 .btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- 封面面板里的大图预览 ---------- */
+/* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的。
+   300 是常规手机的目标尺寸；窄屏按 80vw、矮屏按 44vh 收，免得把按钮挤出面板 */
+.cvbig{flex:none;align-self:center;width:min(300px,80vw,44vh);aspect-ratio:1/1;border-radius:12px;overflow:hidden;
+  background:var(--surf);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  color:var(--faint);font-size:12px;line-height:1.4;text-align:center}
+.cvbig img{width:100%;height:100%;object-fit:cover;display:block}
 
 /* ---------- 歌名编辑 ---------- */
 .nmrow{display:flex;align-items:center;gap:8px}
@@ -296,6 +317,9 @@ input[type=text]::placeholder{color:var(--faint)}
     <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn hidden" id="qBtn">0/0</button></div>
     <div class="ctrl">
       <button class="back" id="back" aria-label="返回歌单">‹</button>
+      <button class="cover" id="pCover" aria-label="封面，点一下换">
+        <span id="pCoverPh">♪</span><img id="pCoverImg" alt="" class="hidden">
+      </button>
       <button class="navbtn" id="btnPrev" aria-label="上一首"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M19 5.5v13L9.5 12z" fill="currentColor"/><rect x="5" y="5" width="2.3" height="14" rx="0.9" fill="currentColor"/></svg></button>
       <button class="play" id="btnPlay"></button>
       <button class="navbtn" id="btnNext" aria-label="下一首"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 5.5v13L14.5 12z" fill="currentColor"/><rect x="16.7" y="5" width="2.3" height="14" rx="0.9" fill="currentColor"/></svg></button>
@@ -443,14 +467,30 @@ input[type=text]::placeholder{color:var(--faint)}
   <div class="inner">
     <h2>歌名 / 歌手 / 出处</h2>
     <div class="hint">出处填作品名（动画、影视、游戏都行），<b>留空就不显示括号</b>。保存后播放页标题、歌单、播放列表、锁屏会一起变。</div>
-    <div class="nmrow"><label>歌名</label><input type="text" id="nmTitle" maxlength="40" placeholder="旅人の唄" autocomplete="off" spellcheck="false"></div>
-    <div class="nmrow"><label>歌手</label><input type="text" id="nmArtist" maxlength="30" placeholder="大原ゆい子" autocomplete="off" spellcheck="false"></div>
-    <div class="nmrow"><label>出处</label><input type="text" id="nmFrom" maxlength="20" placeholder="无职转生" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>歌名</label><input type="text" id="nmTitle" maxlength="40" placeholder="留空则用文件名" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>歌手</label><input type="text" id="nmArtist" maxlength="30" placeholder="可空" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>出处</label><input type="text" id="nmFrom" maxlength="20" placeholder="动漫 / 影视，可空" autocomplete="off" spellcheck="false"></div>
     <div class="row">
       <button class="btn" id="nmReset">还原</button>
       <span class="sp"></span>
       <button class="btn" id="nmCancel">取消</button>
       <button class="btn primary" id="nmSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="coverSheet">
+  <div class="inner">
+    <h2>封面</h2>
+    <div class="hint">文件里自带封面（ncm / mp3 / flac）会自动显示，这里只是补那些没有的。<br>贴网易云这首歌的分享链接，或者直接填歌曲 ID。</div>
+    <div class="cvbig" id="cvBig"><img id="cvBigImg" alt="" class="hidden"><span id="cvBigPh">还没有封面</span></div>
+    <div class="nmrow"><label>链接</label><input type="text" id="cvInput" placeholder="https://music.163.com/song?id=…" autocomplete="off" spellcheck="false"></div>
+    <div class="hint" id="cvStatus"></div>
+    <div class="row">
+      <button class="btn" id="cvDrop">清掉封面</button>
+      <span class="sp"></span>
+      <button class="btn" id="cvCancel">取消</button>
+      <button class="btn primary" id="cvGo">取封面</button>
     </div>
   </div>
 </div>
@@ -1100,7 +1140,6 @@ function onWordTap(w){
   renderWsWords();
   if(wsMode === 'read'){
     paintRd();
-    $('#rdInput').focus();
     return;
   }
   /* 这里只放原文：输入行宽度有限（32% 上限），塞「（原形 …）」会被省略号截掉。
@@ -1110,7 +1149,6 @@ function onWordTap(w){
   $('#glAll').checked = false;
   paintGl();
   $('#glInput').value = glossOf(w);
-  $('#glInput').focus();
 }
 
 /* 卡片上的来源标记：本歌 / 全部。删了本歌那条却还有释义时，靠它解释为什么还在 */
@@ -1341,10 +1379,19 @@ function nameOf(name){
   };
 }
 
-/* 播放页标题那一行：歌名–歌手（出处），缺谁省谁，不会留下空括号 */
+/* 播放页标题那一行：歌名--歌手（出处），缺谁省谁，不会留下空括号。
+   nameHTML 版本额外分三段（歌名 / 分隔符 / 歌手出处），好让歌名加粗、
+   歌手与出处转灰——同字号下也能一眼分出哪段是歌名 */
 function nameLine(name){
   const n = nameOf(name);
-  return n.title + (n.artist ? '–' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+  return n.title + (n.artist ? '--' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+}
+function nameHTML(name){
+  const n = nameOf(name);
+  let h = '<span class="nm">' + esc(n.title) + '</span>';
+  if(n.artist) h += '<span class="sep">--</span><span class="sub">' + esc(n.artist) + '</span>';
+  if(n.from) h += '<span class="sub">（' + esc(n.from) + '）</span>';
+  return h;
 }
 
 /* 播放列表副行：歌手（出处），两者都没有就是空 */
@@ -1468,7 +1515,7 @@ async function ncmAsPlayable(file, name){
   const r = ncmDecode(new Uint8Array(await file.arrayBuffer()));
   if(r.format === 'bin') throw new Error('解出来后不是已知音频格式');
   const type = r.format === 'mp3' ? 'audio/mpeg' : r.format === 'flac' ? 'audio/flac' : 'audio/mp4';
-  ncmMemo = { name, blob: new Blob([r.audio], { type }), meta: r.meta };
+  ncmMemo = { name, blob: new Blob([r.audio], { type }), meta: r.meta, cover: r.cover };
   return ncmMemo;
 }
 
@@ -1614,8 +1661,9 @@ async function openSong(i, opts){
   paintQ();
   paintLearned();
   paintStat();
+  paintCover('', s.name);      /* 先清掉上一首的封面，别让旧图挂着 */
   if(!$('#qSheet').classList.contains('hidden')) renderQueue();
-  $('#pTitle').textContent = nameLine(s.name);
+  $('#pTitle').innerHTML = nameHTML(s.name);
   /* 切歌立刻换掉媒体卡片上的歌名：ncm 要解密、flac 要读一会儿，
      不先改的话锁屏上还挂着上一首的名字 */
   msSetMetadata(s.name);
@@ -1639,12 +1687,14 @@ async function openSong(i, opts){
   DB.set('last', { name: s.name }).catch(()=>{});
 
   /* 网易云下载的 .ncm：本地解成普通音频再喂给播放器 */
+  let ncmArt = null;           /* ncm 文件里自带的封面，解密时顺手拿 */
   if(IS_NCM.test(s.name)){
     if(ncmMemo.name !== s.name) toast('正在解密 ncm…');
     try{
       const got = await ncmAsPlayable(file, s.name);
       file = got.blob;
-      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').textContent = got.meta.musicName;
+      if(got.cover && got.cover.length) ncmArt = got.cover;
+      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').innerHTML = '<span class="nm">' + esc(got.meta.musicName) + '</span>';
     }catch(e){
       $('#lyrics').innerHTML = '<div class="empty">这个 ncm 解不开：' + esc(e.message || e) + '<br>换 mp3/flac 试试</div>';
       toast('ncm 解密失败');
@@ -1664,6 +1714,9 @@ async function openSong(i, opts){
   /* 旧地址不能马上撤销：上一首若还在加载中，撤销它会让元素进入 error 状态、新歌也播不出来。
      等新的一份起来之后再回收。 */
   if(oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 5000);
+
+  /* 封面不挡播放：库里有就读库，没有就现从文件里抠，抠不到就显示音符占位 */
+  loadCover(s.name, ncmArt, file);
 
   /* 先起播再算注音：注音要等词典（首次 18MB），不能让声音等着它 */
   if(!auto) beginPlay();
@@ -2112,14 +2165,13 @@ function openName(){
   $('#nmArtist').value = n.artist || '';
   $('#nmFrom').value = n.from || '';
   $('#nameSheet').classList.remove('hidden');
-  setTimeout(() => { try{ $('#nmTitle').focus(); $('#nmTitle').select(); }catch(e){} }, 60);
 }
 function closeName(){ $('#nameSheet').classList.add('hidden'); }
 
 /* 改完要把所有露脸的地方一起刷新：标题、歌单、播放列表（开着才重画）、锁屏卡片 */
 function paintName(){
   if(!cur) return;
-  $('#pTitle').textContent = nameLine(cur.name);
+  $('#pTitle').innerHTML = nameHTML(cur.name);
   msSetMetadata(cur.name);
   if(songs.length) renderList();
   if(!$('#qSheet').classList.contains('hidden')) renderQueue();
@@ -2374,7 +2426,6 @@ async function persistRec(){
 /* ================= 歌词录入 ================= */
 function openSheet(){
   $('#sheet').classList.remove('hidden');
-  setTimeout(() => $('#lyrInput').focus(), 120);
 }
 $('#btnCancel').onclick = () => $('#sheet').classList.add('hidden');
 
@@ -2723,6 +2774,254 @@ $('#ntGo').onclick = async () => {
   }
 };
 
+/* ================= 封面 ================= */
+/* 两条来源：
+   1) 文件自带（离线、准确、每首自动）——ncm 解密的时候 ncmDecode 已经把图切出来了（r.cover），
+      mp3 读 ID3v2 的 APIC 帧，flac 读 PICTURE 元数据块，m4a/aac 找 covr。
+   2) 兜底：贴网易云链接。注意镜像的 types=pic **不能直接喂歌曲 id**——它不查库，
+      直接把 id 当图片 id 拼成地址返回（实测 .../1822869564.jpg 拉下来 404）。
+      所以先按歌名搜一遍、用 id 对上那条，再拿它的 pic_id 换真地址。 */
+let COV = { name: '', url: '' };   /* 当前显示着的这张；切歌时回收 blob 地址 */
+let covEdit = '';                  /* 面板在编辑哪首：面板开着的时候 cur 可能已经切走了 */
+
+/* 图片头认格式：ncm 切出来的图没有 mime 信息，得自己看 */
+function imgMime(b){
+  if(!b || b.length < 12) return '';
+  if(b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if(b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if(b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+  if(b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'image/webp';
+  return '';
+}
+
+/* ID3v2 的 APIC（只认 2.3 / 2.4；2.2 的 PIC 太老，不值得为它多写一套） */
+function id3Cover(b){
+  if(b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33 || b[3] < 3) return null;
+  const ver = b[3];
+  const size = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) | ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+  const end = Math.min(b.length, 10 + size);
+  let p = 10;
+  while(p + 10 <= end){
+    const id = String.fromCharCode(b[p], b[p+1], b[p+2], b[p+3]);
+    if(!/^[A-Z0-9]{4}$/.test(id)) break;
+    const sz = ver === 4
+      ? (((b[p+4] & 0x7f) << 21) | ((b[p+5] & 0x7f) << 14) | ((b[p+6] & 0x7f) << 7) | (b[p+7] & 0x7f))
+      : (((b[p+4] << 24) | (b[p+5] << 16) | (b[p+6] << 8) | b[p+7]) >>> 0);
+    if(!sz || p + 10 + sz > end) break;
+    if(id === 'APIC'){
+      let q = p + 10;
+      const enc = b[q++];
+      while(q < end && b[q]) q++;          /* mime，latin1、以 0 结尾 */
+      q += 2;                              /* 跳过那个 0、再跳过「图片类型」1 字节 */
+      if(enc === 1 || enc === 2){          /* 描述是 UTF-16，两个 0 结尾 */
+        while(q + 1 < end && (b[q] || b[q+1])) q += 2;
+        q += 2;
+      } else {
+        while(q < end && b[q]) q++;
+        q++;
+      }
+      const img = b.subarray(q, p + 10 + sz);
+      return imgMime(img) ? img.slice() : null;
+    }
+    p += 10 + sz;
+  }
+  return null;
+}
+
+/* FLAC：PICTURE 块（type 6），前面是 4 个长度的字段，图在最后 */
+function flacCover(b){
+  if(b[0] !== 0x66 || b[1] !== 0x4c || b[2] !== 0x61 || b[3] !== 0x43) return null;
+  let p = 4;
+  while(p + 4 <= b.length){
+    const h = b[p], type = h & 0x7f, last = !!(h & 0x80);
+    const len = (b[p+1] << 16) | (b[p+2] << 8) | b[p+3];
+    if(type === 6 && p + 4 + len <= b.length) return flacPic(b, p + 4);
+    p += 4 + len;
+    if(last) break;
+  }
+  return null;
+}
+function flacPic(b, p){
+  /* 注意别写 `p += rd()`：复合赋值会先把 p 的旧值读出来再算右值，
+     结果少算 rd 自己走的 4 字节，整段错位。分开写 */
+  const rd = () => { const v = ((b[p] << 24) | (b[p+1] << 16) | (b[p+2] << 8) | b[p+3]) >>> 0; p += 4; return v; };
+  rd();                                  /* 图片类型 */
+  const mimeLen = rd(); p += mimeLen;    /* 跳过 mime */
+  const descLen = rd(); p += descLen;    /* 跳过描述 */
+  rd(); rd(); rd(); rd();                /* 宽 高 色深 索引色数 */
+  const n = rd();
+  if(!n || p + n > b.length) return null;
+  const img = b.subarray(p, p + n);
+  return imgMime(img) ? img.slice() : null;
+}
+
+/* M4A/AAC：covr → data。不写完整的 atom 遍历（moov 可能在文件尾），
+   直接扫 'covr' 这 4 个字节，命中后紧跟的第一个 data 就是要的图 */
+function mp4Cover(b){
+  for(let i = 0; i + 16 < b.length; i++){
+    if(b[i] !== 0x63 || b[i+1] !== 0x6f || b[i+2] !== 0x76 || b[i+3] !== 0x72) continue;
+    for(let j = i + 4; j + 16 < Math.min(b.length, i + 72); j++){
+      if(b[j] !== 0x64 || b[j+1] !== 0x61 || b[j+2] !== 0x74 || b[j+3] !== 0x61) continue;
+      const sz = (((b[j-4] << 24) | (b[j-3] << 16) | (b[j-2] << 8) | b[j-1]) >>> 0);
+      if(sz < 16) continue;
+      const img = b.subarray(j + 12, Math.min(b.length, j - 4 + sz));
+      return imgMime(img) ? img.slice() : null;
+    }
+  }
+  return null;
+}
+
+/* mp3 的标签里可能塞了几百 KB 的图，所以先读 10 字节拿到总长再精确读那一段，
+   不要无脑把整首歌读进内存 */
+async function coverFromFile(file){
+  if(!file) return null;
+  try{
+    const h = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if(h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33){
+      const size = ((h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f);
+      const b = new Uint8Array(await file.slice(0, Math.min(file.size, 10 + size)).arrayBuffer());
+      const img = id3Cover(b);
+      if(img) return new Blob([img], { type: imgMime(img) });
+    }
+    const head = new Uint8Array(await file.slice(0, Math.min(file.size, 1 << 20)).arrayBuffer());
+    let img = flacCover(head) || mp4Cover(head);
+    if(!img && file.size > (1 << 19)){
+      const tail = new Uint8Array(await file.slice(Math.max(0, file.size - (1 << 20))).arrayBuffer());
+      img = mp4Cover(tail);
+    }
+    return img ? new Blob([img], { type: imgMime(img) }) : null;
+  }catch(e){ return null; }
+}
+
+/* 封面面板里的大图：和底部那颗同一张，只是放大给你看清楚 */
+function paintBigCover(url){
+  const img = $('#cvBigImg'), ph = $('#cvBigPh');
+  if(!img) return;
+  img.onerror = () => { img.classList.add('hidden'); img.removeAttribute('src'); if(ph) ph.classList.remove('hidden'); };
+  if(url){
+    img.src = url;
+    img.classList.remove('hidden');
+    if(ph) ph.classList.add('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    if(ph) ph.classList.remove('hidden');
+  }
+}
+
+function paintCover(url, name){
+  if(COV.url && COV.url !== url && COV.url.indexOf('blob:') === 0){
+    try{ URL.revokeObjectURL(COV.url); }catch(e){}
+  }
+  COV = { name: name || '', url: url || '' };
+  const img = $('#pCoverImg'), ph = $('#pCoverPh');
+  if(!img) return;
+  /* 链接失效（离线 / 图被删）就退回音符占位，别留一个破图标 */
+  img.onerror = () => { img.classList.add('hidden'); img.removeAttribute('src'); if(ph) ph.classList.remove('hidden'); };
+  if(url){
+    img.src = url;
+    img.classList.remove('hidden');
+    if(ph) ph.classList.add('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    if(ph) ph.classList.remove('hidden');
+  }
+  /* 面板正开着（比如刚换完封面）就跟着一起换，不用关掉重开 */
+  const cs = $('#coverSheet');
+  if(cs && !cs.classList.contains('hidden')) paintBigCover(url);
+}
+
+/* ncmCover：ncm 解密时顺手切出来的图；file：普通音频文件，用来现抠 */
+async function loadCover(name, ncmCover, file){
+  if(ncmCover && ncmCover.length){
+    const blob = new Blob([ncmCover], { type: imgMime(ncmCover) || 'image/jpeg' });
+    if(cur && cur.name === name) paintCover(URL.createObjectURL(blob), name);
+    DB.set('cover:' + name, { b: blob }).catch(()=>{});
+    return;
+  }
+  const rec = await DB.get('cover:' + name).catch(()=>null);
+  if(!cur || cur.name !== name) return;          /* 读库期间已经切歌 */
+  if(rec && rec.b instanceof Blob){ paintCover(URL.createObjectURL(rec.b), name); return; }
+  if(rec && rec.u){ paintCover(rec.u, name); return; }
+  const blob = await coverFromFile(file);
+  if(!cur || cur.name !== name) return;
+  if(blob){
+    paintCover(URL.createObjectURL(blob), name);
+    DB.set('cover:' + name, { b: blob }).catch(()=>{});
+  } else paintCover('', name);
+}
+
+/* 兜底路线：贴链接 → 歌 id → 按名字搜 → 按 id 对齐 → pic_id → 图地址 */
+async function netCoverUrl(id, name){
+  const n = nameOf(name || '');
+  const kw = (n.title || '') + (n.artist ? ' ' + n.artist : '');
+  if(!kw) return '';
+  const list = await fetchJson(MIRROR_API + '?types=search&source=netease&name=' + encodeURIComponent(kw) + '&count=10', 9000);
+  if(!Array.isArray(list) || !list.length) return '';
+  let hit = null;
+  for(const x of list){ if(String(x.id) === String(id)){ hit = x; break; } }
+  if(!hit){
+    /* 搜不到同 id：退一步只在「名字完全一样」的结果里找，且必须唯一，不猜 */
+    const nt = norm(n.title || '');
+    const cand = list.filter(x => norm(String(x.name || '').replace(/\(from[^)]*\)/gi, '').replace(/（[^）]*）/g, '')) === nt);
+    if(cand.length === 1) hit = cand[0];
+  }
+  if(!hit || !hit.pic_id) return '';
+  const p = await fetchJson(MIRROR_API + '?types=pic&source=netease&id=' + hit.pic_id + '&size=400', 9000);
+  return (p && p.url) || '';
+}
+
+function openCover(){
+  if(!cur){ toast('先打开一首歌'); return; }
+  covEdit = cur.name;
+  $('#cvInput').value = '';
+  $('#cvStatus').textContent = '';
+  /* 打开时先照一张当前封面的大图；没封面就显示占位文字 */
+  paintBigCover((COV && COV.name === cur.name) ? COV.url : '');
+  $('#coverSheet').classList.remove('hidden');
+}
+$('#pCover').onclick = openCover;
+$('#cvCancel').onclick = () => $('#coverSheet').classList.add('hidden');
+$('#coverSheet').onclick = e => { if(e.target.id === 'coverSheet') $('#coverSheet').classList.add('hidden'); };
+$('#cvInput').addEventListener('keydown', ev => {
+  if(ev.key === 'Enter'){ ev.preventDefault(); $('#cvGo').click(); }
+});
+$('#cvDrop').onclick = async () => {
+  const name = covEdit || (cur && cur.name);
+  if(!name) return;
+  await DB.del('cover:' + name).catch(()=>{});
+  if(cur && cur.name === name) paintCover('', name);
+  $('#coverSheet').classList.add('hidden');
+  toast('封面已清掉');
+};
+$('#cvGo').onclick = async () => {
+  const id = netIdFrom($('#cvInput').value);
+  if(!id){
+    $('#cvStatus').textContent = $('#cvInput').value.indexOf('163cn.tv') >= 0
+      ? '这是短链，读不到里面的歌曲 ID。请在网易云里打开这首歌 → 分享 → 复制长链接。'
+      : '没找到歌曲 ID。链接里要有 id= 后面那串数字，也可以直接填数字。';
+    return;
+  }
+  const name = covEdit || (cur && cur.name);
+  $('#cvStatus').textContent = '正在取…';
+  $('#cvGo').disabled = true;
+  try{
+    const url = await netCoverUrl(id, name);
+    if(!url){
+      $('#cvStatus').textContent = '没取到。要么镜像这会儿抽风（等会儿再点一次），要么按歌名没搜到这首，换个链接试试。';
+      return;
+    }
+    await DB.set('cover:' + name, { u: url }).catch(()=>{});
+    if(cur && cur.name === name) paintCover(url, name);
+    else paintBigCover(url);
+    /* 不关面板：换完就地看大图确认，确认对了再点「取消」 */
+    $('#cvStatus').textContent = '已换好，点「取消」关掉。';
+  }finally{
+    $('#cvGo').disabled = false;
+  }
+};
+
 /* ================= 媒体会话（锁屏 / 通知栏 / 蓝牙耳机按键） ================= */
 /* 安卓上的媒体卡片由 Chrome 自己生成，依据两件事：audio 真的在出声、mediaSession 上有东西。
    旧版只塞了 title/artist，并且只在 loadedmetadata 里塞一次，没有 artwork、没有上一首
@@ -2823,13 +3122,13 @@ async function toggleLearned(name){
   await DB.set('learned', LEARNED).catch(()=>{});
   return !!LEARNED[name];
 }
-/* 播放页那个徽章：没标记时是「学习中」，标记后才是「✓ 已学会」。
-   两个状态都常驻，只换文字和颜色，位置不动 */
+/* 播放页那个徽章：没标记时是「学习中」，标记后才是「已学会」。
+   两个状态都常驻，只换文字和颜色；都是三字，宽度一致，切换时左端不抖 */
 function paintLearned(){
   const b = $('#pLearned');
   if(!b) return;
   const on = !!(cur && isLearned(cur.name));
-  b.textContent = on ? '✓ 已学会' : '学习中';
+  b.textContent = on ? '已学会' : '学习中';
   b.classList.toggle('on', on);
 }
 
@@ -2921,7 +3220,7 @@ async function runDemo(){
     ['ただ君の声を　覚えていたい','只想记住你的声音']
   ];
   cur = { name: 'demo.mp3', rec: null, url: '' };
-  $('#pTitle').textContent = '夜明けの歌';
+  $('#pTitle').innerHTML = '<span class="nm">夜明けの歌</span>';
   /* 只为在预览里看清「总3h12m」和已学会徽章的排版，不落盘 */
   STATS['demo.mp3'] = 3 * 3600 + 12 * 60;
   LEARNED['demo.mp3'] = 1;
