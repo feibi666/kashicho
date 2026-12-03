@@ -256,6 +256,23 @@ input[type=text]::placeholder{color:var(--faint)}
 .wstabs{display:flex;gap:6px;padding:0 0 2px}
 .wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
 .wstabs button.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+/* 断句：一个字一个可点间隙，点一下就在这里切开。词内的字贴着，一眼能看出「一个词」到哪
+   为止；带 (かな) 的整块是原子，下面画一道虚线，表示它不能被切 */
+.wswords.asSeg{display:block;max-height:none;padding:2px 0 6px}
+.segbox{display:flex;flex-wrap:wrap;align-items:flex-end;font-size:17px;line-height:1.5;color:var(--fg);padding:11px 3px;border:1px solid #E6D5CB;background:#FBF6F2;border-radius:10px}
+.segbox .sw{padding:3px 0}
+.segbox .sw.rz{border-bottom:1px dashed #D6BFAF;padding-bottom:2px}
+.segbox .sk{flex:none;width:6px;height:1.5em;margin:0 -2px;padding:0;border:0;background:none;position:relative}
+.segbox .sk::after{content:"";position:absolute;left:50%;top:26%;bottom:22%;width:1px;background:rgba(120,90,70,.13);transform:translateX(-50%);border-radius:1px}
+/* 切开的间隙要比词内宽：靠这个宽度差，一眼看出一个词到哪为止，不用读字 */
+.segbox .sk.on{width:11px}
+.segbox .sk.on::after{width:2px;top:10%;bottom:8%;background:var(--accent)}
+.segbox .sk:active::after{background:var(--accent);width:2px}
+.segtools{display:flex;align-items:center;gap:8px;padding:2px 0 2px;font-size:11px;color:var(--muted)}
+.segtools .grow{flex:1}
+.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+/* 断句模式下上面那句原文是重复的（下面就是逐字的同一句），收起来省高度 */
+#wordSheet.tseg .wsline{display:none}
 .wchip.sel{border-color:#B4643C;background:#FBF1EC}
 .wchip .wd{font-size:9px;color:#B4643C;line-height:1;min-height:9px}
 /* 释义行拆成上下两层：上面词+输入框+存删，下面「适用全部歌曲」勾选框。
@@ -365,12 +382,18 @@ input[type=text]::placeholder{color:var(--faint)}
   <div class="inner">
     <h2>查词 / 生词</h2>
     <div class="wstabs" id="wsTabs">
+      <button data-t="seg">断句</button>
       <button data-t="copy" class="on">复制</button>
       <button data-t="read">注音</button>
       <button data-t="gloss">释义</button>
     </div>
     <div class="wsline" id="wsText"></div>
     <div class="wswords" id="wsWords"></div>
+    <div class="segtools hidden" id="segTools">
+      <span id="segCount"></span>
+      <span class="grow"></span>
+      <button id="segAuto">还原自动</button>
+    </div>
     <div class="glrow hidden" id="glRow">
       <div class="gltop">
         <span class="glw" id="glWord"></span>
@@ -999,8 +1022,13 @@ async function annotatePlain(text){
 const RUBY_PAREN = /([\u4e00-\u9fff\u3005]+[\u3040-\u309f]*)[\(（\[【]([\u3040-\u309f\u30a0-\u30ff\u30fc]+)[\)）\]】]/g;
 
 /* kuromoji 的 tokenize() 是同步返回数组，不接受回调；这里改由 Worker 异步返回 */
-async function annotate(text){
+async function annotate(text, idx){
   if(!text) return '';
+  /* 这一行手改过断句 → 按人给的词表渲染，不再问分词器 */
+  if(idx != null){
+    const ov = segOverride(idx, text);
+    if(ov) return await renderSegLine(ov, text);
+  }
   RUBY_PAREN.lastIndex = 0;
   let out = '', last = 0, m;
   while((m = RUBY_PAREN.exec(text))){
@@ -1017,10 +1045,146 @@ async function annotate(text){
   return out;
 }
 
+/* ================= 断句（人工分词） ================= */
+/* 为什么要有这一层：IPADIC 对歌词里的副词串、口语法切得很碎（いつまでも → いつ/まで/も），
+   kuromoji 又只返回唯一一条最优路径，我们拿不到替代切法。而切错就选不到那个词、
+   选不到就给它标不了音 —— 死循环。所以「怎么切」这一层必须能人工接管。
+
+   存法：rec.seg[行号] = ['いつまでも','証','を','しないで','くれ'] —— 存词串，不存偏移量。
+   好处是能自校验：拼回去必须等于这句的显示串，对不上就整条作废、回退自动切。
+   重贴歌词、改错字之后绝不会画出错位的东西。
+
+   查词 / 注音 / 释义范围 / 歌词行渲染共用这一份，没有第二套逻辑。 */
+
+/* 显示串：把 宇宙(そら) 的括号去掉，剩下用户真正看到的字 */
+function dispOf(jp){
+  if(!jp) return '';
+  return String(jp).replace(new RegExp(RUBY_PAREN.source, 'g'), '$1');
+}
+
+/* 原子：带括号的字音整块是一个不可切原子；其余逐字，字与字之间才允许切。
+   断句 UI 靠它决定「哪里能点」，渲染靠它保证不会把 宇宙(そら) 切成两半 */
+function atomsOf(jp){
+  const s = String(jp || '');
+  const re = new RegExp(RUBY_PAREN.source, 'g');
+  const out = [];
+  let last = 0, m;
+  const pushChars = t => { for(const ch of t) out.push({ k: 'p', t: ch }); };
+  while((m = re.exec(s))){
+    if(m.index > last) pushChars(s.slice(last, m.index));
+    out.push({ k: 'r', t: m[1], rd: m[2], src: m[0] });
+    last = m.index + m[0].length;
+  }
+  if(last < s.length) pushChars(s.slice(last));
+  return out;
+}
+
+/* 括号里自带的读音：宇宙(そら) → { 宇宙: 'そら' } */
+function atomReadMap(jp){
+  const m = {};
+  for(const a of atomsOf(jp)) if(a.k === 'r' && !m[a.t]) m[a.t] = a.rd;
+  return m;
+}
+
+/* 这一行有没有人工断句，有就返回词表（校验不通过当没有） */
+function segOverride(idx, jp){
+  const m = cur && cur.rec && cur.rec.seg;
+  const a = m && m[idx];
+  if(!Array.isArray(a) || !a.length) return null;
+  if(a.some(s => typeof s !== 'string' || !s)) return null;
+  if(a.join('') !== dispOf(jp)) return null;
+  return a;
+}
+
+/* 自动切法：和歌词渲染完全同一套（先按 (かな) 断开，每段再分词 + 例外表合并），
+   所以断句 tab 一打开看到的就是现在实际的切法，不是另算一份 */
+async function autoSegsOf(jp){
+  const re = new RegExp(RUBY_PAREN.source, 'g');
+  const out = [];
+  const pushRun = async s => {
+    if(!s) return;
+    let tks = [];
+    try{ tks = mergeTokens(await tokenizeText(s)); }catch(e){}
+    for(const tk of tks){
+      const sf = tk.surface_form;
+      if(!sf) continue;
+      /* 空白不单独成一个词（「目を　こすり」中间那个全角空格），并到前一个词里，
+         否则断句面板上会出现两刀夹一个空白的怪样子 */
+      if(/^\s+$/.test(sf) && out.length) out[out.length - 1] += sf;
+      else out.push(sf);
+    }
+  };
+  let last = 0, m;
+  while((m = re.exec(String(jp || '')))){
+    if(m.index > last) await pushRun(jp.slice(last, m.index));
+    out.push(m[1]);
+    last = m.index + m[0].length;
+  }
+  if(last < String(jp || '').length) await pushRun(jp.slice(last));
+  return out;
+}
+
+async function segListOf(idx, jp){
+  const ov = segOverride(idx, jp);
+  if(ov) return ov.slice();
+  return await autoSegsOf(jp);
+}
+
+/* 一个词条（可能是人工切出来的、分词器里根本没有的串）的字典形和读音。
+   只切出一个词元的沿用它的字典形（立ち尽くし → 立ち尽くす，释义照旧挂原形）；
+   自己拼出来的（いつまでも）就以它本身为键 */
+const SEGINFO = new Map();
+async function infoOfSeg(text){
+  if(SEGINFO.has(text)) return SEGINFO.get(text);
+  let tks = [];
+  try{ tks = mergeTokens(await tokenizeText(text)); }catch(e){}
+  let r = '', pos = '', lemma = text;
+  if(tks.length){
+    r = tks.map(t => t.reading || t.pronunciation || '').filter(x => x && x !== '*').join('');
+    pos = tks[0].pos || '';
+    if(tks.length === 1) lemma = tks[0].basic_form || text;
+  }
+  const v = { lemma, r: r ? kata2hira(r) : '', pos };
+  SEGINFO.set(text, v);
+  return v;
+}
+
+/* 人工断过句的行：严格按词表渲染。
+   注意这里**不吸收活用尾巴**（原来 isTail 那套）——断句就是最终范围，
+   想把「立ち尽くした」整块带下划线，就在断句里把它合成一个词 */
+async function renderSegLine(segs, jp){
+  const amap = atomReadMap(jp);
+  let out = '';
+  for(const s of segs){
+    const info = await infoOfSeg(s);
+    const g = glossOf({ surface_form: s, basic_form: info.lemma });
+    const rd = readOf(s) || amap[s] || info.r;
+    if(g) out += rubyWithGloss(s, rd, g);
+    else if(!KANJI.test(s)) out += esc(s);
+    else out += rubyWrap(s, rd);
+  }
+  return out;
+}
+
 /* ================= 查词 ================= */
 /* 把一句切成可点的词表：{t: 原文, r: 假名}。原文带人工读音的（宇宙(そら)）直接用括号里的 */
-async function wordsOf(text){
+async function wordsOf(text, idx){
   if(!text) return [];
+  /* 人工断过句：词表就是最终答案，读音从每块自己算，不再受分词器摆布 */
+  if(idx != null){
+    const ov = segOverride(idx, text);
+    if(ov){
+      const amap = atomReadMap(text);
+      const res = [];
+      for(const s of ov){
+        const info = await infoOfSeg(s);
+        const man = readOf(s);
+        const a = amap[s] ? kata2hira(amap[s]) : info.r;
+        res.push({ t: s, lemma: info.lemma, r: man || a, a: a, m: man ? 1 : 0, pos: info.pos });
+      }
+      return res;
+    }
+  }
   const out = [];
   RUBY_PAREN.lastIndex = 0;
   let last = 0, m, segs = [];
@@ -1073,6 +1237,9 @@ async function copyText(txt, label){
 }
 
 let wsIdx = -1, wsMode = 'copy', wsPick = '', wsPickLemma = '';
+/* 面板内容是异步算的（要等分词器）。切 tab / 连点时旧的异步结果可能后到，
+   用这个代号把晚到的结果丢掉，否则会出现「点了断句、显示的是查词」 */
+let wsGen = 0;
 
 async function openWords(i){
   const ln = lines[i];
@@ -1090,25 +1257,125 @@ function setWsMode(m){
   if(wsMode !== m) wsPick = ''; wsPickLemma = '';
   wsMode = m;
   $('#wsTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === m));
-  $('#wsHint').textContent = m === 'copy'
-    ? '点一个词 = 复制它（只有原文，不带假名）。假名给你看，不进剪贴板。'
-    : m === 'read'
-      ? '点一个词 → 在下面填假名。默认只存给「这首歌」，换首歌唱法不同可以另填；勾了下面那行才顺带写到别的歌。'
-      : '点一个词 → 在下面填中文释义。默认只存给「这首歌」，换首歌就看不到；勾了下面那行才写进全部歌曲。';
+  $('#wsHint').textContent = m === 'seg'
+    ? '点字与字之间的竖线 = 从这里切开，再点一下 = 合回一个词。改完这句的注音、查词、释义范围一起跟着变。'
+    : m === 'copy'
+      ? '点一个词 = 复制它（只有原文，不带假名）。假名给你看，不进剪贴板。'
+      : m === 'read'
+        ? '点一个词 → 在下面填假名。默认只存给「这首歌」，换首歌唱法不同可以另填；勾了下面那行才顺带写到别的歌。'
+        : '点一个词 → 在下面填中文释义。默认只存给「这首歌」，换首歌就看不到；勾了下面那行才写进全部歌曲。';
   $('#glRow').classList.toggle('hidden', m !== 'gloss');
   $('#rdRow').classList.toggle('hidden', m !== 'read');
+  const isSeg = m === 'seg';
+  $('#wsWords').classList.toggle('asSeg', isSeg);
+  $('#wordSheet').classList.toggle('tseg', isSeg);
+  $('#segTools').classList.toggle('hidden', !isSeg);
+  if(isSeg){ renderWsSeg(); return; }
   /* 分词是异步的，等它出来再填注音行，否则「自动读音」会是空的 */
   renderWsWords().then(() => { if(wsMode === 'read') paintRd(); });
 }
+
+/* ================= 断句 tab ================= */
+
+/* 把一句铺成「一个字 + 一个可点间隙」。
+   间隙的位置用显示串里的字符偏移标，落盘的是词表，两边靠 segs.join('') 对齐 */
+async function renderWsSeg(){
+  const ln = lines[wsIdx];
+  const box = $('#wsWords');
+  if(!ln) return;
+  const my = ++wsGen;
+  box.innerHTML = '<div class="wshint">正在分词…</div>';
+  const segs = await segListOf(wsIdx, ln.jp).catch(() => []);
+  if(my !== wsGen) return;
+  if(!segs.length){ box.innerHTML = '<div class="wshint">这句分不出词</div>'; return; }
+
+  const cuts = new Set();
+  let p = 0;
+  for(let i = 0; i < segs.length - 1; i++){ p += segs[i].length; cuts.add(p); }
+
+  const flow = document.createElement('div');
+  flow.className = 'segbox';
+  const atoms = atomsOf(ln.jp);
+  let acc = 0;
+  atoms.forEach((at, k) => {
+    const sp = document.createElement('span');
+    sp.className = 'sw' + (at.k === 'r' ? ' rz' : '');
+    sp.textContent = at.t;
+    flow.appendChild(sp);
+    acc += at.t.length;
+    /* 最后一个字后面不放间隙；带括号的字音整块不拆，所以它内部也没有间隙 */
+    if(k < atoms.length - 1){
+      const b = document.createElement('button');
+      b.className = 'sk' + (cuts.has(acc) ? ' on' : '');
+      b.dataset.p = String(acc);
+      b.setAttribute('aria-label', cuts.has(acc) ? '合回一个词' : '从这里切开');
+      flow.appendChild(b);
+    }
+  });
+  box.innerHTML = '';
+  box.appendChild(flow);
+  $('#segCount').textContent = segs.length + ' 个词' + (segOverride(wsIdx, ln.jp) ? '（手改）' : '（自动）');
+}
+
+/* 点一下间隙：本来断开就合上，本来连着就切开。
+   第一次点击时词表来自自动切法，所以是从现状改，不是从空白开始 */
+async function segToggle(p){
+  const ln = lines[wsIdx];
+  if(!ln || !cur || !cur.rec) return;
+  const segs = await segListOf(wsIdx, ln.jp).catch(() => []);
+  if(!segs.length) return;
+  let acc = 0, done = false;
+  for(let i = 0; i < segs.length; i++){
+    const len = segs[i].length;
+    if(acc + len === p && i + 1 < segs.length){
+      segs.splice(i, 2, segs[i] + segs[i + 1]);            /* 边界 → 合回一个词 */
+      done = true; break;
+    }
+    if(p > acc && p < acc + len){
+      const off = p - acc;
+      segs.splice(i, 1, segs[i].slice(0, off), segs[i].slice(off));   /* 词内 → 切开 */
+      done = true; break;
+    }
+    acc += len;
+  }
+  if(!done) return;
+  cur.rec.seg = cur.rec.seg || {};
+  cur.rec.seg[wsIdx] = segs;
+  persistSegSoon();
+  await refreshLine(wsIdx);
+  renderWsSeg();
+}
+
+/* 只重画这一行：歌词行 + 三个 tab 的缓存一起更新，不动滚动位置 */
+async function refreshLine(i){
+  const ln = lines[i];
+  if(!ln) return;
+  ln.words = null;                    /* 查词 / 注音 / 释义 tab 的缓存作废 */
+  ln.html = await annotate(ln.jp, i);
+  if(!ln.el) return;
+  const jp = ln.el.querySelector('.jp');
+  if(jp) jp.innerHTML = ln.html;
+  ln.el.classList.toggle('hasgl', ln.html.indexOf('data-g="') >= 0);
+}
+
+/* 连续点很多下时别一下一下写库，攒 400ms 一次 */
+let segTimer = null;
+function persistSegSoon(){
+  clearTimeout(segTimer);
+  segTimer = setTimeout(() => { persistRec(); }, 400);
+}
+
 
 async function renderWsWords(){
   const ln = lines[wsIdx];
   const box = $('#wsWords');
   if(!ln) return;
+  const my = ++wsGen;
   if(!ln.words){
     box.innerHTML = '<div class="wshint">正在分词…</div>';
-    ln.words = await wordsOf(ln.jp).catch(() => []);
+    ln.words = await wordsOf(ln.jp, wsIdx).catch(() => []);
   }
+  if(my !== wsGen) return;
   if(!ln.words.length){ box.innerHTML = '<div class="wshint">这句分不出词</div>'; return; }
   box.innerHTML = '';
   for(const w of ln.words){
@@ -1803,7 +2070,7 @@ async function buildLines(){
   await getTokenizer();
   applyDict(rec.dict);
   lines = rec.entries.map(e => ({ t: 0, jp: e.jp || '', zh: e.zh || '', html: '' }));
-  for(const ln of lines) ln.html = await annotate(ln.jp);
+  for(let i = 0; i < lines.length; i++) lines[i].html = await annotate(lines[i].jp, i);
   recalcTimes();
   renderLyrics();
   syncCur(true);
@@ -2470,7 +2737,9 @@ $('#btnSave').onclick = async () => {
     cur.rec = {
       raw: raw, entries: parsed.entries, hasTs: parsed.hasTs,
       manual: keep ? prev.manual : {}, dict: prev.dict || '',
-      net: prev.net || '', netTl: prev.netTl || '', autoT: []
+      net: prev.net || '', netTl: prev.netTl || '', autoT: [],
+      /* 人工断句跟着走：重贴歌词后逐行校验，对不上的那条自己作废 */
+      seg: prev.seg || {}
     };
     /* 人工注音、本歌释义都属于这首歌，重贴歌词（改错字/换翻译）不该把它们弄丢 */
     if(prev.read && Object.keys(prev.read).length) cur.rec.read = prev.read;
@@ -3333,6 +3602,27 @@ async function flushIfAsked(){
   $('#wsTabs').onclick = ev => {
     const b = ev.target.closest('button[data-t]');
     if(b) setWsMode(b.getAttribute('data-t'));
+  };
+  /* 断句：点两字之间 = 切 / 合。用委托，因为间隙每次重画都会重建 */
+  $('#wsWords').onclick = ev => {
+    const b = ev.target.closest('.sk');
+    if(b && wsMode === 'seg'){ ev.preventDefault(); segToggle(+b.dataset.p); }
+  };
+  /* 还原成自动切法：删掉这一行的人工词表，其余行不受影响 */
+  $('#segAuto').onclick = async () => {
+    const ln = lines[wsIdx];
+    if(!ln || !cur || !cur.rec) return;
+    if(cur.rec.seg && cur.rec.seg[wsIdx]){
+      delete cur.rec.seg[wsIdx];
+      if(!Object.keys(cur.rec.seg).length) delete cur.rec.seg;
+      persistSegSoon();
+      await refreshLine(wsIdx);
+      renderWsSeg();
+      toast('这句还原成自动切法了');
+    }else{
+      renderWsSeg();
+      toast('本来就是自动切法');
+    }
   };
   /* 释义默认只标本歌（写进 rec.gloss）；勾了「适用全部歌曲」才升到全局表。
      全局表一条管所有歌、也管以后新加的歌，所以勾选时要把本歌的旧覆盖撤掉，
