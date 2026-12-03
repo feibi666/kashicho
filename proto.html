@@ -198,6 +198,11 @@ input[type=text]::placeholder{color:var(--faint)}
   color:var(--faint);font-size:12px;line-height:1.4;text-align:center}
 .cvbig img{width:100%;height:100%;object-fit:cover;display:block}
 
+/* 选图那一行：和链接输入框并列会挤成两行，所以单独一行，按钮左、说明右 */
+.cvpick{display:flex;align-items:center;gap:9px}
+.cvpick .btn{flex:none}
+.cvpick span{font-size:11px;line-height:1.4;color:var(--muted)}
+
 /* ---------- 歌名编辑 ---------- */
 .nmrow{display:flex;align-items:center;gap:8px}
 .nmrow label{flex:none;width:32px;font-size:12px;color:var(--muted)}
@@ -518,8 +523,13 @@ input[type=text]::placeholder{color:var(--faint)}
 <div class="sheet hidden" id="coverSheet">
   <div class="inner">
     <h2>封面</h2>
-    <div class="hint">文件里自带封面（ncm / mp3 / flac）会自动显示，这里只是补那些没有的。<br>贴网易云这首歌的分享链接，或者直接填歌曲 ID。</div>
+    <div class="hint">文件里自带封面（ncm / mp3 / flac）会自动显示，这里只是补那些没有的，或者换成你想要的。<br>从相册选一张图，或者贴网易云这首歌的分享链接、直接填歌曲 ID。</div>
     <div class="cvbig" id="cvBig"><img id="cvBigImg" alt="" class="hidden"><span id="cvBigPh">还没有封面</span></div>
+    <div class="cvpick">
+      <button class="btn" id="cvPick">从相册选图</button>
+      <span>裁成正方形，只换这一首</span>
+    </div>
+    <input type="file" id="cvFile" accept="image/*" class="hidden">
     <div class="nmrow"><label>链接</label><input type="text" id="cvInput" placeholder="https://music.163.com/song?id=…" autocomplete="off" spellcheck="false"></div>
     <div class="hint" id="cvStatus"></div>
     <div class="row">
@@ -3224,6 +3234,46 @@ async function coverFromFile(file){
   }catch(e){ return null; }
 }
 
+/* 相册里的图当封面：居中裁正方形 → 512×512 JPEG。
+   存 512 是因为以后只用得上两个尺寸：控制行 42px、面板大图 300px；
+   原图动辄 3–5MB，直接塞 IndexedDB 既慢又占配额，裁完一般 40–90KB。 */
+const COVER_SIDE = 512;
+async function coverFromImage(file){
+  const S = COVER_SIDE;
+  let bmp = null;
+  /* 手机照片常带 EXIF 方向，不按它解就会横着。两个写法都试，
+     哪个不成再退回 <img>（<img> 自己会按 EXIF 摆正） */
+  try{ bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }catch(e){}
+  if(!bmp){ try{ bmp = await createImageBitmap(file); }catch(e){} }
+  if(!bmp){
+    /* 老浏览器 / 少数格式没有 createImageBitmap，退回 <img> 解码 */
+    const url = URL.createObjectURL(file);
+    try{
+      bmp = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error('decode'));
+        im.src = url;
+      });
+    }finally{
+      setTimeout(() => { try{ URL.revokeObjectURL(url); }catch(e){} }, 5000);
+    }
+  }
+  const w = bmp.width || bmp.naturalWidth || 0;
+  const h = bmp.height || bmp.naturalHeight || 0;
+  if(!w || !h) return null;
+  const side = Math.min(w, h);
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+  /* 取中间那一块：正方形居中裁，人像图不会把脸切掉半边 */
+  g.drawImage(bmp, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
+  try{ if(bmp.close) bmp.close(); }catch(e){}
+  return await new Promise(r => c.toBlob(b => r(b), 'image/jpeg', 0.86));
+}
+
 /* 封面面板里的大图：和底部那颗同一张，只是放大给你看清楚 */
 function paintBigCover(url){
   const img = $('#cvBigImg'), ph = $('#cvBigPh');
@@ -3263,18 +3313,20 @@ function paintCover(url, name){
   if(cs && !cs.classList.contains('hidden')) paintBigCover(url);
 }
 
-/* ncmCover：ncm 解密时顺手切出来的图；file：普通音频文件，用来现抠 */
+/* ncmCover：ncm 解密时顺手切出来的图；file：普通音频文件，用来现抠。
+   顺序很重要：先问库（用户可能自己换过封面），库里没有才用文件自带的。
+   以前 ncm 是直接写库的，等于每次打开都把用户选的封面冲掉。 */
 async function loadCover(name, ncmCover, file){
-  if(ncmCover && ncmCover.length){
-    const blob = new Blob([ncmCover], { type: imgMime(ncmCover) || 'image/jpeg' });
-    if(cur && cur.name === name) paintCover(URL.createObjectURL(blob), name);
-    DB.set('cover:' + name, { b: blob }).catch(()=>{});
-    return;
-  }
   const rec = await DB.get('cover:' + name).catch(()=>null);
   if(!cur || cur.name !== name) return;          /* 读库期间已经切歌 */
   if(rec && rec.b instanceof Blob){ paintCover(URL.createObjectURL(rec.b), name); return; }
   if(rec && rec.u){ paintCover(rec.u, name); return; }
+  if(ncmCover && ncmCover.length){
+    const blob = new Blob([ncmCover], { type: imgMime(ncmCover) || 'image/jpeg' });
+    paintCover(URL.createObjectURL(blob), name);
+    DB.set('cover:' + name, { b: blob }).catch(()=>{});
+    return;
+  }
   const blob = await coverFromFile(file);
   if(!cur || cur.name !== name) return;
   if(blob){
@@ -3308,11 +3360,41 @@ function openCover(){
   covEdit = cur.name;
   $('#cvInput').value = '';
   $('#cvStatus').textContent = '';
+  $('#cvPick').disabled = false;
   /* 打开时先照一张当前封面的大图；没封面就显示占位文字 */
   paintBigCover((COV && COV.name === cur.name) ? COV.url : '');
   $('#coverSheet').classList.remove('hidden');
 }
 $('#pCover').onclick = openCover;
+$('#cvPick').onclick = () => $('#cvFile').click();
+$('#cvFile').onchange = async () => {
+  const inp = $('#cvFile');
+  const f = inp.files && inp.files[0];
+  inp.value = '';                     /* 清掉，同一张图连选两次也要能再次触发 */
+  if(!f) return;
+  const name = covEdit || (cur && cur.name);
+  if(!name){ toast('先打开一首歌'); return; }
+  if(f.type && !/^image\//.test(f.type)){
+    $('#cvStatus').textContent = '这不是图片文件。';
+    return;
+  }
+  $('#cvStatus').textContent = '正在裁图…';
+  $('#cvPick').disabled = true;
+  try{
+    const blob = await coverFromImage(f);
+    if(!blob) throw new Error('no blob');
+    await DB.set('cover:' + name, { b: blob }).catch(()=>{});
+    const url = URL.createObjectURL(blob);
+    if(cur && cur.name === name) paintCover(url, name);   /* 面板开着会顺带刷大图 */
+    else paintBigCover(url);
+    /* 不关面板：就地看大图确认，对了再点「取消」 */
+    $('#cvStatus').textContent = '已换成这张图（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB），点「取消」关掉。';
+  }catch(e){
+    $('#cvStatus').textContent = '这张图读不出来（HEIC 这类浏览器不认的格式不行），换一张，或者先截个图再选。';
+  }finally{
+    $('#cvPick').disabled = false;
+  }
+};
 $('#cvCancel').onclick = () => $('#coverSheet').classList.add('hidden');
 $('#coverSheet').onclick = e => { if(e.target.id === 'coverSheet') $('#coverSheet').classList.add('hidden'); };
 $('#cvInput').addEventListener('keydown', ev => {
@@ -3323,8 +3405,9 @@ $('#cvDrop').onclick = async () => {
   if(!name) return;
   await DB.del('cover:' + name).catch(()=>{});
   if(cur && cur.name === name) paintCover('', name);
-  $('#coverSheet').classList.add('hidden');
-  toast('封面已清掉');
+  /* 不关面板：大图就地变回占位，看清楚了再点「取消」。
+     这里删的只是「存在库里那张」，文件自带的封面重开这首歌时会再读一次 */
+  $('#cvStatus').textContent = '已清掉。点「取消」关掉；这首歌重开时会重新读文件里自带的封面。';
 };
 $('#cvGo').onclick = async () => {
   const id = netIdFrom($('#cvInput').value);
