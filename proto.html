@@ -2828,7 +2828,7 @@ const BAK_APP = 'kashicho';
 /* 把本机数据打成一份可序列化的包；导出用它，测试也用它 */
 async function buildBackup(){
   const keys = (await DB.keys()).filter(k => typeof k === 'string');
-  const out = { app: BAK_APP, ver: 1, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, prefs: {}, learned: {}, stats: {}, meta: {} };
+  const out = { app: BAK_APP, ver: 2, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, prefs: {}, learned: {}, stats: {}, meta: {}, covers: {} };
   for(const k of keys){
     if(k.indexOf('lyr:') === 0) out.lyrics[k.slice(4)] = await DB.get(k);
     else if(k.indexOf('pos:') === 0) out.pos[k.slice(4)] = await DB.get(k);
@@ -2838,15 +2838,34 @@ async function buildBackup(){
     else if(k === 'stats') out.stats = (await DB.get(k)) || {};
     else if(k === 'meta') out.meta = (await DB.get(k)) || {};
     else if(k === 'allTr' || k === 'mode') out.prefs[k] = await DB.get(k);
+    else if(k.indexOf('cover:') === 0){
+      /* 封面跟着备份走，否则换手机 / 恢复之后自己选的图全丢。
+         JSON 装不下 Blob，所以转 dataURL。为了不让包炸开，blob 一律先压到 512
+         （`me:1` 是相册选的，本来就已经 512，不用再压一遍；从音频里抠的可能 500KB+） */
+      const r = await DB.get(k);
+      if(!r) continue;
+      if(r.u){ out.covers[k.slice(6)] = { u: String(r.u) }; continue; }
+      if(!(r.b instanceof Blob)) continue;
+      let blob = r.b;
+      if(!r.me){
+        const small = await coverFromImage(r.b).catch(()=>null);
+        if(small) blob = small;
+      }
+      if(blob.size > 700 * 1024) continue;          /* 压不动又太大：宁可不带，也别把备份撑爆 */
+      const d = await blobToDataURL(blob).catch(()=>'');
+      if(d) out.covers[k.slice(6)] = { b: d, t: blob.type || 'image/jpeg' };
+    }
   }
   return out;
 }
 
 async function exportAll(){
   try{
+    mask(true, '正在打包…');
     const out = await buildBackup();
     const nL = Object.keys(out.lyrics).length, nG = Object.keys(out.gloss).length;
-    if(!nL && !nG){ toast('还没有能导出的内容：先贴一首歌词、或标几个词'); return; }
+    const nC = Object.keys(out.covers).length;
+    if(!nL && !nG){ mask(false); toast('还没有能导出的内容：先贴一首歌词、或标几个词'); return; }
     const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2857,8 +2876,10 @@ async function exportAll(){
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 15000);
-    toast('已导出 ' + nL + ' 首歌词、' + nG + ' 条释义，存到手机的下载目录', 4200);
+    mask(false);
+    toast('已导出 ' + nL + ' 首歌词、' + nG + ' 条释义' + (nC ? '、' + nC + ' 张封面' : '') + '，存到手机的下载目录', 4200);
   }catch(e){
+    mask(false);
     toast('导出失败：' + (e.message || e));
   }
 }
@@ -2883,9 +2904,10 @@ async function loadBackup(file){
   for(const n of names){ if(await DB.get('lyr:' + n)) same.push(n); }
   impData = j;
   const at = String(j.at || '').replace('T', ' ').slice(0, 16);
+  const nC = Object.keys(j.covers || {}).length;
   $('#impHint').textContent =
     '备份时间 ' + (at || '未知') + '\n' +
-    '共 ' + names.length + ' 首歌词、' + Object.keys(j.gloss || {}).length + ' 条释义。\n' +
+    '共 ' + names.length + ' 首歌词、' + Object.keys(j.gloss || {}).length + ' 条释义' + (nC ? '、' + nC + ' 张封面' : '') + '。\n' +
     (same.length
       ? '其中 ' + same.length + ' 首本机已有歌词：选「覆盖同名」用备份里的替换，选「跳过同名」保留本机的。'
       : '本机没有同名的歌，会全部新增。');
@@ -2900,11 +2922,14 @@ async function doImport(overwrite){
   $('#impSheet').classList.add('hidden');
   mask(true, '正在导入…');
   try{
-    let wrote = 0, skipped = 0;
+    let wrote = 0, skipped = 0, ncov = 0;
+    const cov = j.covers || {};
     for(const n of Object.keys(j.lyrics)){
       if(!overwrite && await DB.get('lyr:' + n)){ skipped++; continue; }
       await DB.set('lyr:' + n, j.lyrics[n]);
       wrote++;
+      /* 封面跟着这首歌一起落：歌词跳过了（保留本机那份），封面也不动它 */
+      if(cov[n] && await restoreCover(n, cov[n])) ncov++;
     }
     /* 释义只补本机没有的词：手写过的释义比备份里的更 trusted，别反过来盖掉 */
     const g = j.gloss || {};
@@ -2935,7 +2960,9 @@ async function doImport(overwrite){
     mask(false);
     if(songs.length) renderList();
     if(cur) paintName();
+    if(cur && cov[cur.name]) loadCover(cur.name, null, null);   /* 正在听的那首，封面就地刷新 */
     const parts = ['导入 ' + wrote + ' 首'];
+    if(ncov) parts.push(ncov + ' 张封面');
     if(skipped) parts.push('跳过 ' + skipped + ' 首同名');
     toast(parts.join('，') + '。打开歌曲就能看到', 4200);
     /* 正在听的那首如果也在备份里，直接换掉内存里那份，不用退出去重进 */
@@ -3274,6 +3301,43 @@ async function coverFromImage(file){
   return await new Promise(r => c.toBlob(b => r(b), 'image/jpeg', 0.86));
 }
 
+/* 备份是 JSON，装不下 Blob，封面在包里一律走 dataURL。
+   反过来导入时再拼回 Blob 存库，和相册选的图完全一样用 */
+function blobToDataURL(blob){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result || ''));
+    fr.onerror = () => rej(fr.error || new Error('read'));
+    fr.readAsDataURL(blob);
+  });
+}
+function dataURLToBlob(d){
+  try{
+    const s = String(d || '');
+    const i = s.indexOf(',');
+    if(i < 0) return null;
+    const head = s.slice(0, i);
+    if(!/;base64/i.test(head)) return null;
+    const bin = atob(s.slice(i + 1));
+    const u8 = new Uint8Array(bin.length);
+    for(let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    const m = /^data:([^;,]+)/i.exec(head);
+    return new Blob([u8], { type: (m && m[1]) || 'image/jpeg' });
+  }catch(e){ return null; }
+}
+
+/* 从备份里恢复一张封面：dataURL 拼回 Blob 存库，标 me:1（下次导出原样带走） */
+async function restoreCover(name, cv){
+  try{
+    if(cv && cv.u){ await DB.set('cover:' + name, { u: String(cv.u), me: 1 }); return true; }
+    if(cv && cv.b){
+      const b = dataURLToBlob(cv.b);
+      if(b && b.size){ await DB.set('cover:' + name, { b, me: 1 }); return true; }
+    }
+  }catch(e){}
+  return false;
+}
+
 /* 封面面板里的大图：和底部那颗同一张，只是放大给你看清楚 */
 function paintBigCover(url){
   const img = $('#cvBigImg'), ph = $('#cvBigPh');
@@ -3383,7 +3447,8 @@ $('#cvFile').onchange = async () => {
   try{
     const blob = await coverFromImage(f);
     if(!blob) throw new Error('no blob');
-    await DB.set('cover:' + name, { b: blob }).catch(()=>{});
+    /* me:1 = 用户自己选的（备份要带上）；从音频里抠出来的不标，导出时再压一遍 */
+    await DB.set('cover:' + name, { b: blob, me: 1 }).catch(()=>{});
     const url = URL.createObjectURL(blob);
     if(cur && cur.name === name) paintCover(url, name);   /* 面板开着会顺带刷大图 */
     else paintBigCover(url);
@@ -3426,7 +3491,7 @@ $('#cvGo').onclick = async () => {
       $('#cvStatus').textContent = '没取到。要么镜像这会儿抽风（等会儿再点一次），要么按歌名没搜到这首，换个链接试试。';
       return;
     }
-    await DB.set('cover:' + name, { u: url }).catch(()=>{});
+    await DB.set('cover:' + name, { u: url, me: 1 }).catch(()=>{});
     if(cur && cur.name === name) paintCover(url, name);
     else paintBigCover(url);
     /* 不关面板：换完就地看大图确认，确认对了再点「取消」 */
