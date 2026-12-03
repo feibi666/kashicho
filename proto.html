@@ -1089,14 +1089,37 @@ function atomReadMap(jp){
   return m;
 }
 
-/* 这一行有没有人工断句，有就返回词表（校验不通过当没有） */
+/* 同一首歌里文字完全相同的行（副歌通常一字不差地重复好几遍）。
+   断句按「这句文字」共享一份，而不是按行号各存一份 —— 否则改了第一遍副歌，
+   第二、第三遍还是旧切法，得一句一句手动改一遍。
+   比的是显示串（括号里的读音不算），所以 宇宙(そら) 和 宇宙 算同一句。 */
+function dispOfLine(i){
+  const ln = lines[i];
+  if(!ln) return '';
+  if(ln._d == null) ln._d = dispOf(ln.jp);
+  return ln._d;
+}
+function sameLinesOf(jp, idx){
+  const d = dispOf(jp);
+  const out = [];
+  if(!d) return out;                  /* 空行（间奏）不参与联动 */
+  for(let i = 0; i < lines.length; i++){
+    if(i !== idx && dispOfLine(i) === d) out.push(i);
+  }
+  return out;
+}
+
+/* 这一行有没有人工断句，有就返回词表（校验不通过当没有）。
+   自己没存时，借这首歌里同句的 —— 老记录只写了其中一行，读的时候也要认 */
 function segOverride(idx, jp){
   const m = cur && cur.rec && cur.rec.seg;
-  const a = m && m[idx];
-  if(!Array.isArray(a) || !a.length) return null;
-  if(a.some(s => typeof s !== 'string' || !s)) return null;
-  if(a.join('') !== dispOf(jp)) return null;
-  return a;
+  if(!m) return null;
+  const d = dispOf(jp);
+  const good = a => Array.isArray(a) && a.length &&
+    !a.some(s => typeof s !== 'string' || !s) && a.join('') === d;
+  if(good(m[idx])) return m[idx];
+  for(const i of sameLinesOf(jp, idx)) if(good(m[i])) return m[i];
+  return null;
 }
 
 /* 自动切法：和歌词渲染完全同一套（先按 (かな) 断开，每段再分词 + 例外表合并），
@@ -1261,7 +1284,7 @@ function setWsMode(m){
   wsMode = m;
   $('#wsTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === m));
   $('#wsHint').textContent = m === 'seg'
-    ? '点字与字之间的竖线 = 从这里切开，再点一下 = 合回一个词。改完这句的注音、查词、释义范围一起跟着变。'
+    ? '点竖线 = 切开，再点 = 合回。这句的注音、查词、释义范围一起变；同句（副歌重复）也一起变。'
     : m === 'copy'
       ? '点一个词 = 复制它（只有原文，不带假名）。假名给你看，不进剪贴板。'
       : m === 'read'
@@ -1317,7 +1340,12 @@ async function renderWsSeg(){
   });
   box.innerHTML = '';
   box.appendChild(flow);
-  $('#segCount').textContent = segs.length + ' 个词' + (segOverride(wsIdx, ln.jp) ? '（手改）' : '（自动）');
+  /* 顶部状态行顺带说清「这句不止一处」：改了会让所有同句一起变，
+     不说的话用户会以为只改了眼前这一行 */
+  const dup = sameLinesOf(ln.jp, wsIdx).length;
+  $('#segCount').textContent = segs.length + ' 个词'
+    + (segOverride(wsIdx, ln.jp) ? '（手改）' : '（自动）')
+    + (dup ? ' · 同句共 ' + (dup + 1) + ' 处，一起改' : '');
 }
 
 /* 点一下间隙：本来断开就合上，本来连着就切开。
@@ -1342,10 +1370,13 @@ async function segToggle(p){
     acc += len;
   }
   if(!done) return;
+  /* 同句的每一处都写一遍：既让「还原自动」能逐条清掉，也保证以后歌词重排、
+     行号变了之后这部分不会莫名其妙丢 */
+  const targets = [wsIdx].concat(sameLinesOf(ln.jp, wsIdx));
   cur.rec.seg = cur.rec.seg || {};
-  cur.rec.seg[wsIdx] = segs;
+  for(const i of targets) cur.rec.seg[i] = segs.slice();
   persistSegSoon();
-  await refreshLine(wsIdx);
+  for(const i of targets) await refreshLine(i);
   renderWsSeg();
 }
 
@@ -3517,7 +3548,10 @@ async function runDemo(){
     ['約束なんて　要らないから','不需要什么约定'],
     ['立ち尽くした　夕暮れの駅で','在黄昏的车站　伫立不动'],
     ['"宝物"がぴったりだね','“宝物”正合适呢'],
-    ['ただ君の声を　覚えていたい','只想记住你的声音']
+    ['ただ君の声を　覚えていたい','只想记住你的声音'],
+    /* 副歌重复：这两句和上面一字不差，用来验证「同句断句联动」 */
+    ['約束なんて　要らないから','不需要什么约定'],
+    ['立ち尽くした　夕暮れの駅で','在黄昏的车站　伫立不动']
   ];
   cur = { name: 'demo.mp3', rec: null, url: '' };
   $('#pTitle').innerHTML = '<span class="nm">夜明けの歌</span>';
@@ -3611,17 +3645,20 @@ async function flushIfAsked(){
     const b = ev.target.closest('.sk');
     if(b && wsMode === 'seg'){ ev.preventDefault(); segToggle(+b.dataset.p); }
   };
-  /* 还原成自动切法：删掉这一行的人工词表，其余行不受影响 */
+  /* 还原成自动切法：把这一句（包括同句重复的每一处）的人工词表都删掉。
+     只删当前行的话，别的重复行还在用那份词表，这句会「看起来没还原」 */
   $('#segAuto').onclick = async () => {
     const ln = lines[wsIdx];
     if(!ln || !cur || !cur.rec) return;
-    if(cur.rec.seg && cur.rec.seg[wsIdx]){
-      delete cur.rec.seg[wsIdx];
+    const targets = [wsIdx].concat(sameLinesOf(ln.jp, wsIdx));
+    const hit = targets.filter(i => cur.rec.seg && cur.rec.seg[i]);
+    if(hit.length){
+      for(const i of hit) delete cur.rec.seg[i];
       if(!Object.keys(cur.rec.seg).length) delete cur.rec.seg;
       persistSegSoon();
-      await refreshLine(wsIdx);
+      for(const i of targets) await refreshLine(i);
       renderWsSeg();
-      toast('这句还原成自动切法了');
+      toast(hit.length > 1 ? '这句和另外 ' + (hit.length - 1) + ' 处同句都还原成自动切法了' : '这句还原成自动切法了');
     }else{
       renderWsSeg();
       toast('本来就是自动切法');
