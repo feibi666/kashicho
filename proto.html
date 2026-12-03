@@ -263,6 +263,9 @@ input[type=text]::placeholder{color:var(--faint)}
 .segbox .sw{padding:3px 0}
 .segbox .sw.rz{border-bottom:1px dashed #D6BFAF;padding-bottom:2px}
 .segbox .sk{flex:none;width:6px;height:1.5em;margin:0 -2px;padding:0;border:0;background:none;position:relative}
+/* 间隙看着窄（词内几乎贴着），但点击区要撑到 14px 宽，否则手指点不中。
+   用不占布局的伪元素扩，不影响字距 —— 6px 的按钮直接点是真机上的灾难 */
+.segbox .sk::before{content:"";position:absolute;left:-4px;right:-4px;top:0;bottom:0}
 .segbox .sk::after{content:"";position:absolute;left:50%;top:26%;bottom:22%;width:1px;background:rgba(120,90,70,.13);transform:translateX(-50%);border-radius:1px}
 /* 切开的间隙要比词内宽：靠这个宽度差，一眼看出一个词到哪为止，不用读字 */
 .segbox .sk.on{width:11px}
