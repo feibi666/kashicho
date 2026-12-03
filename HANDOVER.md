@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-03 晚 · 对应提交 `91b6bef` · 线上 `SHELL v30` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-03 晚 · 对应提交 `480ccbf` · 线上 `SHELL v30` / `DICT v4` / Worker `?v=13`
 >
 > ⚠️ **`proto.html` 现在领先 `index.html` 一个功能**：「断句」tab（人工分词，§5.11）。
 > 还没发布 —— 用户说「发布」才按 §6.1 同步进正式版并 bump `SHELL`。
@@ -22,7 +22,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `91b6bef`（proto 加「断句」tab；正式版仍是 `SHELL v30`，未发布） |
+| 当前 HEAD | `480ccbf`（proto 加「断句」tab；正式版仍是 `SHELL v30`，未发布） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -664,3 +664,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `e8abeaf` | 大图放大到 300px：`width:min(300px,80vw,44vh)` + `aspect-ratio:1/1`，窄屏按 80vw、矮屏按 44vh 兜底，保证按钮不会被挤出面板（390×844 下实测 300、面板高 534；390×700 仍是 300）。**未 bump `SHELL`**（只改 proto） |
 | `478d8fc` | **正式版上线**：`fda8287` / `f83d141` / `e8abeaf` 三次 proto 改动全部同步进 `index.html`（控制行封面、面板去 5 处 `focus()`、300px 大图预览）。同步按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中（`SHELL v30`） |
 | `91b6bef` | **断句 tab**（只在 proto，未发布）：词面板最左加第 4 个 tab，句子铺成「一字一间隙」，点一下切开、再点合回；存 `rec.seg[行号]` 词串（`join` 自校验），歌词渲染 / 查词 / 注音 / 释义范围四处共用同一份切法；顺手修掉切 tab 太快时旧渲染盖掉新内容的竞态（`wsGen`）。详见 §5.11 |
+| `480ccbf` | 断句的间隙热区加宽：间隙要看着窄（词内几乎贴着），但 6px 宽的按钮手指点不中，用不占布局的 `::before` 把点击区撑到 14px。实测 `elementFromPoint` 在中心 ±6px 仍命中 |
