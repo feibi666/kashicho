@@ -2257,9 +2257,9 @@ function endProgScroll(){
    只挪一行时被压成很短的一段，iOS 上还是主线程逐帧插值，看着就是「跳着走」。
    改成 rAF 自己插值：rAF 天然跟屏幕刷新率同步，60/90/120Hz 屏自动跑满，
    不用为不同屏幕写分支。
-   帧率上限 90 —— 120Hz 屏上按 1000/90 的节拍丢帧，省点电、观感也够；
-   60Hz 屏上一帧不丢，等于跑满 60。 */
-const MAX_FPS = 90, FRAME_GAP = 1000 / MAX_FPS;
+   帧率上限 120 —— 手机是自动刷新率，运行在几 Hz 事先不知道，所以上限要放到
+   够高，让 120Hz 屏一帧不丢；只有比 120 更快的屏（144/165）才会真的丢帧。 */
+const MAX_FPS = 120, FRAME_GAP = 1000 / MAX_FPS;
 let animId = 0, animT0 = 0, animDur = 0, animFrom = 0, animTo = 0, animNext = 0, animBox = null;
 
 function stopCenterAnim(){
@@ -2268,9 +2268,12 @@ function stopCenterAnim(){
 
 function animStep(now){
   animId = 0;
-  /* 节拍是累加出来的，不是「距上一帧不足 11.1ms 就丢」——后者在 120Hz 上会
-     正好掉成 60。累加才凑得出平均 90。位置按真实时间算，丢帧也不拖慢动画 */
-  if(now - animNext < -0.5){ animId = requestAnimationFrame(animStep); return; }
+  /* 节拍是累加出来的，不是「距上一帧不足一个间隔就丢」——那样在刷新率是上限
+     整数倍的屏上会正好掉成一半。累加才凑得出平均 120。位置按真实时间算，
+     丢帧也不拖慢动画。
+     容差给到半帧：屏幕本身就在 120Hz 时帧间隔和预算几乎相等，几毫秒抖动不该
+     被判成「超了」而丢一帧（那反而多出一次 16ms 的停顿，更明显）。 */
+  if(now - animNext < -FRAME_GAP * 0.5){ animId = requestAnimationFrame(animStep); return; }
   animNext = Math.max(now, animNext + FRAME_GAP);
   const p = animDur > 0 ? Math.min(1, (now - animT0) / animDur) : 1;
   /* ease-out cubic：起手快、收尾稳，切句时没有「慢慢起步」的拖沓感 */
