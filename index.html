@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#FBFAF7">
-<title>歌詞帳</title>
+<title>肥嘟嘟日语歌</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-title" content="肥嘟嘟日语歌">
 <style>
 :root{
   --bg:#FBFAF7; --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
@@ -32,6 +33,8 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 #list header #btnExport{margin-left:auto}
 #list h1{font-size:20px;font-weight:500;margin:0;letter-spacing:.04em}
 #list h1 span{font-size:11px;color:var(--faint);letter-spacing:0;margin-left:6px}
+/* 窄屏（360/320）标题＋副标题会撑成两行把页头抬高一截，优先保住歌单宽度 */
+@media (max-width:379px){#list h1 span{display:none}}
 .pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px}
 .pickbtn[disabled]{opacity:.5}
 .songlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--safe-b) + 24px)}
@@ -306,7 +309,7 @@ input[type=text]::placeholder{color:var(--faint)}
 
 <!-- ========== 歌单 ========== -->
 <div id="list" class="page">
-  <header><h1>歌詞帳<span>假名注音 · 逐句译文</span></h1>
+  <header><h1>肥嘟嘟日语歌<span>假名注音 · 逐句译文</span></h1>
     <button class="hact" id="btnExport">备份</button>
     <button class="hact" id="btnImport">恢复</button>
   </header>
@@ -2867,7 +2870,7 @@ async function loadBackup(file){
   try{ j = JSON.parse(txt); }
   catch(e){ toast('不是 JSON，或者文件坏了'); return; }
   if(!j || j.app !== BAK_APP || !j.lyrics || typeof j.lyrics !== 'object'){
-    toast('不是歌詞帳的备份文件'); return;
+    toast('不是肥嘟嘟日语歌的备份文件'); return;
   }
   const names = Object.keys(j.lyrics);
   if(!names.length && !Object.keys(j.gloss || {}).length){ toast('这份备份是空的'); return; }
@@ -3496,9 +3499,9 @@ function msSetMetadata(name){
   const n = nameOf(name || (cur && cur.name) || '');
   try{
     MS.metadata = new MediaMetadata({
-      title: n.title || '歌詞帳',
-      artist: n.artist || '歌詞帳',
-      album: n.from || '歌詞帳',
+      title: n.title || '肥嘟嘟日语歌',
+      artist: n.artist || '肥嘟嘟日语歌',
+      album: n.from || '肥嘟嘟日语歌',
       artwork: msArtwork()
     });
   }catch(e){}

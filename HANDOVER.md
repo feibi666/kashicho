@@ -1,4 +1,4 @@
-# 歌詞帳（kashicho）交接文档
+# 肥嘟嘟日语歌（kashicho）交接文档
 
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
@@ -411,7 +411,7 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 Copy-Item proto.html index.html -Force
 ```
 
-然后补回三处：① `<title>歌詞帳 · 原型</title>` → `<title>歌詞帳</title>`；② 删 `#envbar` 那段 CSS（8 行）；③ 删 `<div id="envbar">` 并把 `renderEnv()` 换成只判断 `!env.hasDir` 的版本（照 `675b9ef` 抄）。
+然后补回三处：① `<title>肥嘟嘟日语歌 · 原型</title>` → `<title>肥嘟嘟日语歌</title>`；② 删 `#envbar` 那段 CSS（8 行）；③ 删 `<div id="envbar">` 并把 `renderEnv()` 换成只判断 `!env.hasDir` 的版本（照 `675b9ef` 抄）。
 
 验收：`git diff --no-index --stat proto.html index.html` 应只剩环境自检条那点差异——`edd08a0` 当次是 **4 insertions / 32 deletions**（title 1、`#envbar` CSS 块 8、`<div id="envbar">` 1、`renderEnv()` 主体 21，换上正式版注释+toast 4 行）。若数字明显变大，说明业务代码又分叉了，先查清楚再推。
 
@@ -427,7 +427,7 @@ Copy-Item index.html proto.html -Force
 
 自检条那三处会一起被抹掉，按顺序补回（内容照抄旧 `proto.html` / 本节上面）：
 
-1. `<title>歌詞帳</title>` → `<title>歌詞帳 · 原型</title>`
+1. `<title>肥嘟嘟日语歌</title>` → `<title>肥嘟嘟日语歌 · 原型</title>`
 2. `#toast.on{opacity:1}` 之后插回 `#envbar` CSS 块（注释 + 8 行）
 3. `</header>` 之后、`#pickDir` 之前插回 `<div id="envbar">检测中…</div>`
 4. `renderEnv()` 换成完整自检条版本（`#envCopy` / `#envDemo` / 降级提示，照 `675b9ef`）

@@ -1,6 +1,6 @@
-const SHELL = 'kashicho-shell-v31';
+const SHELL = 'kashicho-shell-v32';
 const DICT = 'kashicho-dict-v4';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './kuromoji.js', './dict-worker.js'];
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-180.png', './icon-512.png', './kuromoji.js', './dict-worker.js'];
 
 /* 词典快源。kuromoji 内部用 path.join 拼地址，会把 https:// 压成 https:/，
    所以它自己不能直接用绝对 URL——只能请求同源的 ./dict/，由这里代理出去。 */
