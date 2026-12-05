@@ -1,4 +1,4 @@
-const SHELL = 'kashicho-shell-v33';
+const SHELL = 'kashicho-shell-v34';
 const DICT = 'kashicho-dict-v4';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-180.png', './icon-512.png', './kuromoji.js', './dict-worker.js'];
 
@@ -84,6 +84,19 @@ self.addEventListener('fetch', (e) => {
                  url.pathname.endsWith('/') ||
                  /\.html$/.test(url.pathname);
   if(isHtml){
+    /* 只有「应用本体」（scope 根 或 index.html）才配走缓存。
+       proto.html 也在 scope 里，如果让它走下面那条分支，它会把原型页的内容
+       写进 './index.html' 和 './' 两个键里 —— 之后从主屏打开就是带自检条的原型页。
+       这类页面永远回源（no-cache 会校验，不会被 GitHub Pages 的 600s 挡住，
+       改完 proto 立刻能看到），而且绝不写缓存。 */
+    const scopePath = (() => { try { return new URL(self.registration.scope).pathname; } catch (e) { return '/'; } })();
+    const scopeBase = scopePath.replace(/\/$/, '');
+    const isAppDoc = url.pathname === scopePath || url.pathname === scopeBase || url.pathname === scopePath + 'index.html';
+    if(!isAppDoc){
+      e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => Response.error()));
+      return;
+    }
+
     const open = caches.open(SHELL);
     /* 后台校验。'./' 和 './index.html' 是同一份内容，两个键都刷，否则 match 命中的那个永远是旧的 */
     const net = open.then(c => fetch(req.url, { cache: 'no-cache' })
