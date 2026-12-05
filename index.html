@@ -115,16 +115,15 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 
-/* 校时面板：底部大按钮打点 */
-#tapPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
-#tapPanel .tp{display:flex;align-items:baseline;gap:8px;font-size:11px;line-height:1.5;min-width:0}
-#tapPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums}
-#tapPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--fg)}
-#tapPanel .tpr{display:flex;gap:6px}
-#tapPanel .tpr button{flex:1;font-size:11px;padding:7px 0;border:1px solid var(--line);border-radius:8px;color:var(--muted);white-space:nowrap}
-#tapBtn{height:52px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;letter-spacing:.08em}
-#tapBtn:active{transform:scale(.99);opacity:.9}
-body.timing .fab{display:none}
+/* 调轴面板：整首歌的时间轴统一平移 */
+#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
+#shiftPanel .tp{display:flex;align-items:baseline;gap:8px;font-size:11px;line-height:1.5;min-width:0}
+#shiftPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
+#shiftPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
+#shiftPanel .tpr{display:flex;gap:6px}
+#shiftPanel .tpr button{flex:1;font-size:12px;padding:9px 0;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
+#shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
+#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:7px 0}
 
 .lyrics{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 8px) 0 20px}
 .line{display:flex;gap:4px;padding:9px 14px 9px 12px;position:relative}
@@ -133,7 +132,6 @@ body.timing .fab{display:none}
 .line .tk::before{content:"";width:0;height:0;border-left:7px solid var(--faint);border-top:5px solid transparent;border-bottom:5px solid transparent}
 .line.cur .tk{opacity:.6}
 .line .tk:active{opacity:1;transform:scale(.88)}
-body.timing .line .tk{visibility:hidden}
 .line .body{flex:1;min-width:0}
 /* 字号 18.5px（原 17）。行高写死成 px，行距才真的不变——
    无单位行高会跟着字号一起放大，看起来就「变松」了。
@@ -145,8 +143,6 @@ body.timing .line .tk{visibility:hidden}
 .line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
 .line.cur{background:var(--accent-soft)}
 .line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
-.line.pending{background:rgba(24,95,165,.06)}
-.line.pending::after{content:"";position:absolute;left:12px;right:14px;bottom:3px;height:2px;background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 10px);opacity:.5}
 .line ruby{ruby-align:center}
 .line ruby rt{font-size:.52em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
@@ -176,7 +172,6 @@ body.timing .line .tk{visibility:hidden}
 body.nogloss .line .hg::before{display:none}
 body.nogloss .line .hg::after{display:none}
 body.nogloss .line.hasgl .jp{line-height:34.9px}
-body.timing .line:active{background:var(--accent-soft)}
 
 .fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);font-size:11px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);z-index:5;box-shadow:0 3px 12px rgba(27,26,23,.08)}
 
@@ -324,16 +319,17 @@ input[type=text]::placeholder{color:var(--faint)}
 <div id="player" class="page hidden">
   <div class="lyrics" id="lyrics"></div>
 
-  <div id="tapPanel" class="hidden">
-    <div class="tp"><span class="tpn" id="tapNum">1/1</span><span class="tpt" id="tapTxt"></span></div>
-    <button id="tapBtn">这句开头</button>
+  <div id="shiftPanel" class="hidden">
+    <div class="tp"><span class="tpn" id="shVal">±0.00s</span><span class="tpt" id="shHint">整首歌的时间轴统一平移</span></div>
     <div class="tpr">
-      <button id="btnSkip">跳过</button>
-      <button id="btnUndo">撤销</button>
-      <button id="btnMinus">−0.1</button>
-      <button id="btnPlus">+0.1</button>
-      <button id="btnReset">重来</button>
-      <button id="btnTimingDone">完成</button>
+      <button data-d="-0.1">−0.10s</button>
+      <button data-d="-0.05">−0.05s</button>
+      <button data-d="0.05">+0.05s</button>
+      <button data-d="0.1">+0.10s</button>
+    </div>
+    <div class="tpr">
+      <button class="mini" id="shZero">清零</button>
+      <button class="mini" id="shDone">完成</button>
     </div>
   </div>
 
@@ -364,7 +360,7 @@ input[type=text]::placeholder{color:var(--faint)}
       <span class="sp"></span>
       <button class="pill" id="btnRate">1×</button>
       <button class="pill" id="btnLoop">单句</button>
-      <button class="pill" id="btnTiming">打点</button>
+      <button class="pill" id="btnTiming">调轴</button>
       <button class="pill" id="btnMode">循环<span class="car">▾</span></button>
     </div>
   </div>
@@ -430,14 +426,11 @@ input[type=text]::placeholder{color:var(--faint)}
 <div class="sheet hidden" id="sheet">
   <div class="inner">
     <h2>粘贴歌词</h2>
-    <div class="hint">从网易云把歌词复制出来整段贴进来（日文行、中文行交替即可）。<br>想连时间轴一起要，先点右上角「轴」贴链接取一次；不带时间轴也能用，之后「打点」。</div>
+    <div class="hint">从网易云把歌词复制出来整段贴进来（日文行、中文行交替即可）。<br>想连时间轴一起要，先点右上角「轴」贴链接取一次；不带时间轴也能用，之后可以「调轴」整体对齐。</div>
     <textarea id="lyrInput" placeholder="例：
 [00:12.34]夜明けの風が　窓を叩く
 [00:12.34]黎明的风　敲着窗"></textarea>
     <div class="row">
-      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="optKeep">保留已打点的时间
-      </label>
       <span class="sp"></span>
       <button class="btn" id="btnCancel">取消</button>
       <button class="btn primary" id="btnSave">存下</button>
@@ -1657,7 +1650,7 @@ let mode = 'list';
 let queue = [];
 let qi = -1;
 let rafId = 0;
-let timing = false;
+let shifting = false;
 /* 只在「关掉页面再打开、恢复上次那首」这一条路径上使用；其他入口一律从头 */
 let pendingPos = 0;
 let saveTimer = 0;
@@ -1967,7 +1960,7 @@ async function openSong(i, opts){
      否则接着点「注音/释义」会把词写到新歌头上 */
   wsIdx = -1; wsPick = ''; wsPickLemma = '';
   $('#wordSheet').classList.add('hidden');
-  setTiming(false);
+  setShift(false);
   if(queue.length !== songs.length) rebuildQueue(i);
   qi = Math.max(0, queue.indexOf(i));
 
@@ -2052,7 +2045,8 @@ function beginPlay(){
 }
 
 /* ================= 构建注音行 ================= */
-/* 时间点优先级：手动打点 > 网易云时间轴 > 粘贴自带时间轴 > 前后锚点均分 */
+/* 时间点优先级：手工时间（老记录） > 网易云时间轴 > 粘贴自带时间轴 > 前后锚点均分，
+   最后整体加上这首歌的平移量 rec.shift。 */
 function recalcTimes(){
   const rec = cur && cur.rec;
   if(!rec || !rec.entries || !rec.entries.length || !lines.length) return;
@@ -2077,7 +2071,10 @@ function recalcTimes(){
     }
     prev = i;
   }
-  for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : t[i];
+  /* 整首歌统一平移：偏差多半来自片头静音或版本差异，整体挪一下就够了。
+     负数顶到 0 为止，不往负数时间上写。 */
+  const sh = +rec.shift || 0;
+  for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh);
   for(let i = 1; i < lines.length; i++){
     if(lines[i].t < lines[i-1].t + 0.1) lines[i].t = lines[i-1].t + 0.1;
   }
@@ -2093,6 +2090,7 @@ async function buildLines(){
   recalcTimes();
   renderLyrics();
   syncCur(true);
+  if(shifting) paintShift();
 }
 
 function renderLyrics(){
@@ -2111,9 +2109,9 @@ function renderLyrics(){
     el.onclick = () => onLineTap(i, el);
     /* 行首三角：从这句播。以前这个位置只是装饰，点了会穿透到句子上去展开译文 */
     const tk = el.querySelector('.tk');
-    tk.onclick = ev => { ev.stopPropagation(); if(timing) return; seekToLine(i, true); };
+    tk.onclick = ev => { ev.stopPropagation(); seekToLine(i, true); };
     /* 双击句子：查词（不用拖光标选字） */
-    el.ondblclick = ev => { ev.stopPropagation(); if(timing) return; openWords(i); };
+    el.ondblclick = ev => { ev.stopPropagation(); openWords(i); };
     ln.el = el;
     frag.appendChild(el);
   });
@@ -2129,13 +2127,6 @@ function applyAllTr(on){
   if(b) b.classList.toggle('act', allTr);
 }
 function onLineTap(i, el){
-  if(timing){
-    /* 打点模式下点歌词只是把目标挪到这句，不写入时间，避免误点 */
-    tapIdx = i;
-    paintTap();
-    toast('从第 ' + (i + 1) + ' 句接着打');
-    return;
-  }
   el.classList.toggle('open');
 }
 
@@ -2180,8 +2171,12 @@ au.addEventListener('timeupdate', () => {
   if(loopCheck() && curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
 });
 
+let pTimeTxt = '';
 function updProgress(t){
-  $('#pTime').textContent = fmt(t) + ' / ' + fmt(au.duration);
+  /* 时间标签一秒才变一次，却原来每帧都重写一遍 textContent——那是一次布局失效，
+     跟滚动动画抢同一帧。缓存一下字符串，只有真的变了才写 */
+  const txt = fmt(t) + ' / ' + fmt(au.duration);
+  if(txt !== pTimeTxt){ pTimeTxt = txt; $('#pTime').textContent = txt; }
   msSetPos();
   if(scrubbing) return;
   const p = au.duration ? t / au.duration : 0;
@@ -2203,22 +2198,86 @@ function syncCur(force){
 /* ================= 当前句居中 ================= */
 /* follow=true 时当前句自动滚到可视区正中；手指一滑就停止跟随，
    「回到当前句」按钮恢复。
-   判定方式：程序滚动期间 progScrolling=true，这期间的 scroll 事件一律忽略，
-   靠 scrollend 收尾（Chrome 114+），另加定时器兜底。
+   判定方式：自己推的滚动（animId 非 0）和 progScrolling 期间的 scroll 事件一律忽略，
+   手指一碰由 handOffScroll 立刻打断动画。
    旧实现用「距上次程序滚动 >700ms 即算用户滑动」，但切歌回顶本身就是一次
-   长距离平滑动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
+   长距离动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
    follow 直接关掉，于是高亮一路往下走却不再回正。 */
 let follow = true, centerTimer = 0, progScrolling = false, progTimer = 0;
 
 function endProgScroll(){
+  /* 动画还在跑就别解锁：每写一次 scrollTop 浏览器都会补发一个 scrollend，
+     提前清掉 progScrolling 的话，下一帧那条 scroll 事件就没人挡了，
+     会被当成用户滑动、把跟随关掉（表现为切两句之后歌词就不回正了） */
+  if(animId) return;
   progScrolling = false;
   clearTimeout(progTimer);
   progTimer = 0;
 }
 
+/* ---------- 自绘滚动动画 ---------- */
+/* 原来用 box.scrollTo({behavior:'smooth'})：时长和缓动都归浏览器定，切下一句
+   只挪一行时被压成很短的一段，iOS 上还是主线程逐帧插值，看着就是「跳着走」。
+   改成 rAF 自己插值：rAF 天然跟屏幕刷新率同步，60/90/120Hz 屏自动跑满，
+   不用为不同屏幕写分支。
+   帧率上限 120 —— 手机是自动刷新率，运行在几 Hz 事先不知道，所以上限要放到
+   够高，让 120Hz 屏一帧不丢；只有比 120 更快的屏（144/165）才会真的丢帧。 */
+const MAX_FPS = 120, FRAME_GAP = 1000 / MAX_FPS;
+let animId = 0, animT0 = 0, animDur = 0, animFrom = 0, animTo = 0, animNext = 0, animBox = null;
+
+function stopCenterAnim(){
+  if(animId){ cancelAnimationFrame(animId); animId = 0; }
+}
+
+function animStep(now){
+  animId = 0;
+  /* 节拍是累加出来的，不是「距上一帧不足一个间隔就丢」——那样在刷新率是上限
+     整数倍的屏上会正好掉成一半。累加才凑得出平均 120。位置按真实时间算，
+     丢帧也不拖慢动画。
+     容差给到半帧：屏幕本身就在 120Hz 时帧间隔和预算几乎相等，几毫秒抖动不该
+     被判成「超了」而丢一帧（那反而多出一次 16ms 的停顿，更明显）。 */
+  if(now - animNext < -FRAME_GAP * 0.5){ animId = requestAnimationFrame(animStep); return; }
+  animNext = Math.max(now, animNext + FRAME_GAP);
+  const p = animDur > 0 ? Math.min(1, (now - animT0) / animDur) : 1;
+  /* ease-out cubic：起手快、收尾稳，切句时没有「慢慢起步」的拖沓感 */
+  const e = 1 - Math.pow(1 - p, 3);
+  if(animBox) animBox.scrollTop = animFrom + (animTo - animFrom) * e;
+  if(p < 1){ animId = requestAnimationFrame(animStep); return; }
+  if(animBox) animBox.scrollTop = animTo;
+  /* 收尾不能当场解锁：最后一帧写下的 scrollTop 会在「下一帧的 rAF 之前」派发
+     scroll 事件，那时 animId 已经归零，只剩 progScrolling 挡着。当场清掉的话
+     这次事件就成了「用户滑动」，跟随被误关、高亮一路往下走却不再回正。
+     所以再等一帧，让事件先落地 */
+  requestAnimationFrame(() => { endProgScroll(); checkFab(); });
+}
+
+function startCenterAnim(box, to, dist){
+  stopCenterAnim();
+  animBox = box;
+  animFrom = box.scrollTop;
+  animTo = to;
+  /* 按距离定长：一行 64px ≈ 212ms，跨半屏 400px ≈ 380ms，封顶 520ms。
+     短距离要的是跟手，长距离（单句循环回顶）才需要看清过程 */
+  animDur = Math.min(520, 180 + dist * 0.5);
+  animT0 = performance.now();
+  animNext = 0;
+  animId = requestAnimationFrame(animStep);
+}
+
+/* 手指一碰就把动画交还给用户，不等它跑完——否则手指往下拖、视口还在往回拽。
+   不立刻清 progScrolling：留 90ms 让动画最后一帧的 scroll 事件落地，
+   免得被当成用户滑动、把跟随误关掉 */
+function handOffScroll(){
+  if(!animId) return;
+  stopCenterAnim();
+  clearTimeout(progTimer);
+  progTimer = setTimeout(endProgScroll, 90);
+}
+
 /* 瞬时回顶：哪怕不是平滑滚动，scrollTop 一变也会触发一次 scroll 事件，
    不挡一下就会被当成用户滑动，follow 立刻被关。 */
 function jumpTop(){
+  stopCenterAnim();
   progScrolling = true;
   clearTimeout(progTimer);
   progTimer = setTimeout(endProgScroll, 150);
@@ -2235,15 +2294,14 @@ function centerCur(){
   const max = Math.max(0, box.scrollHeight - box.clientHeight);
   const top = Math.max(0, Math.min(max, target));
   /* 位置本来就对（第一句贴顶时常见）就别开保护，否则会白吞 1.2 秒的用户滑动 */
-  if(Math.abs(top - box.scrollTop) < 1){ endProgScroll(); return; }
+  if(Math.abs(top - box.scrollTop) < 1){ stopCenterAnim(); endProgScroll(); return; }
+  const dist = Math.abs(top - box.scrollTop);
   progScrolling = true;
   clearTimeout(progTimer);
-  /* 兜底：scrollend 不触发时（动画被吃掉）也能解除，别把用户滑动一直吞掉。
-     按距离给时长：循环回顶常常要从最底部滚回顶部，固定 1.2 秒会在动画中途松手，
-     后面的 scroll 就被当成手指滑动，follow 一关，高亮往下走、视口却不动 */
-  const dist = Math.abs(top - box.scrollTop);
-  progTimer = setTimeout(endProgScroll, 700 + Math.min(1800, dist));
-  box.scrollTo({ top, behavior: 'smooth' });
+  /* 兜底：rAF 被浏览器掐掉（切后台）时也能解除，别把用户滑动一直吞掉。
+     必须长于动画本身，正常收尾由 animStep 自己调 endProgScroll */
+  progTimer = setTimeout(endProgScroll, 900 + Math.min(1800, dist));
+  startCenterAnim(box, top, dist);
 }
 
 function scheduleCenter(){
@@ -2599,6 +2657,9 @@ $('#seek').onchange = () => { scrubbing = false; syncCur(true); };
 
 $('#back').onclick = () => {
   au.pause();
+  /* 正在居中滚动就先掐掉，别对着已经藏起来的列表继续写 scrollTop */
+  stopCenterAnim();
+  endProgScroll();
   $('#player').classList.add('hidden');
   $('#list').classList.remove('hidden');
   stopLoop();
@@ -2615,115 +2676,73 @@ $('#fab').onclick = () => {
   centerCur();
 };
 
-/* 用户自己滑动 → 停止跟随。程序滚动期间（centerCur 发起、到 scrollend 为止）
-   的 scroll 事件全部忽略，不再靠时间戳猜。手指开始拖时平滑动画会被打断，
-   scrollend 随后触发解除标志，之后的滚动就都算用户的。 */
+/* 用户自己滑动 → 停止跟随。程序动画期间（animId 非 0）的 scroll 事件一律忽略，
+   不再靠时间戳猜。手指一碰就 handOffScroll 打断动画，后续滚动才算用户的。 */
 $('#lyrics').addEventListener('scroll', () => {
-  if(follow && !progScrolling){
+  /* 自己推出来的滚动：既不关跟随，也不必每帧去量一遍位置（checkFab 动画结束再算） */
+  if(animId || progScrolling) return;
+  if(follow){
     follow = false;
     $('#fab').classList.remove('hidden');
   }
   checkFab();
 }, { passive: true });
 $('#lyrics').addEventListener('scrollend', endProgScroll, { passive: true });
+/* 触摸/滚轮/拖滚动条都算接管：立刻停掉自绘动画，把视口还给手指 */
+['touchstart', 'wheel', 'mousedown'].forEach(ev =>
+  $('#lyrics').addEventListener(ev, handOffScroll, { passive: true })
+);
 
-/* ================= 打点校时 ================= */
-/* 手点必然慢半拍，统一减掉一个固定值，比让用户去抢那一瞬间靠谱 */
-const TAP_LAG = 0.18;
-let tapIdx = 0, tapUndo = [];
+/* ================= 整首歌时间轴平移 ================= */
+/* 逐句「打点」太费手：一句一句跟着点，手还慢半拍。而实际偏差往往整首一致
+   （片头多几秒静音、版本剪辑不同），所以改成整体平移——四个档位，点完全曲
+   立刻跟着走。偏移量存在 rec.shift（秒），由 recalcTimes 统一加到每一句上。 */
+const SH_LIMIT = 30;
 
-function markOf(i){
-  const m = cur && cur.rec && cur.rec.manual;
-  return m && m[i] != null ? m[i] : null;
-}
-function firstUnmarked(from){
-  for(let i = Math.max(0, from); i < lines.length; i++) if(markOf(i) == null) return i;
-  return -1;
-}
-function nextUnmarked(from){
-  for(let i = from + 1; i < lines.length; i++) if(markOf(i) == null) return i;
-  for(let i = 0; i < from; i++) if(markOf(i) == null) return i;
-  return -1;
-}
-function paintTap(){
-  const ln = lines[tapIdx];
-  $('#tapNum').textContent = (tapIdx + 1) + '/' + lines.length;
-  $('#tapTxt').textContent = ln ? ln.jp : '';
-  lines.forEach((l, i) => l.el && l.el.classList.toggle('pending', i === tapIdx));
-  if(ln && ln.el){
-    const r = ln.el.getBoundingClientRect(), b = $('#lyrics').getBoundingClientRect();
-    if(r.top < b.top + 30 || r.bottom > b.bottom - 30) ln.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
+function shiftOf(){ return cur && cur.rec ? (+cur.rec.shift || 0) : 0; }
+
+function paintShift(){
+  const v = shiftOf();
+  $('#shVal').textContent = (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(2) + 's';
+  $('#shHint').textContent = !v ? '整首歌的时间轴统一平移'
+    : (v > 0 ? '歌词整体晚 ' + v.toFixed(2) + ' 秒' : '歌词整体早 ' + (-v).toFixed(2) + ' 秒');
 }
 
-function setTiming(on){
-  timing = on;
-  document.body.classList.toggle('timing', on);
-  $('#tapPanel').classList.toggle('hidden', !on);
+function setShift(on){
+  shifting = on;
+  $('#shiftPanel').classList.toggle('hidden', !on);
   $('#btnTiming').classList.toggle('act', on);
-  /* 打点自己管滚动，别让居中跟随来抢 */
-  if(on) follow = false;
-  if(!on){ lines.forEach(l => l.el && l.el.classList.remove('pending')); return; }
-  tapUndo = [];
-  const nx = firstUnmarked(0);
-  tapIdx = nx < 0 ? 0 : nx;
-  paintTap();
-  if(nx < 0) toast('这句都打过了，再点会盖掉原来那下');
+  if(on) paintShift();
 }
 
 $('#btnTiming').onclick = () => {
+  if(!cur || !cur.rec){ toast('先打开一首歌'); return; }
   if(!lines.length){ toast('先贴歌词'); return; }
-  setTiming(!timing);
-  if(timing) toast('播着歌，每句开头点一下大按钮', 2800);
+  setShift(!shifting);
 };
-$('#btnTimingDone').onclick = () => setTiming(false);
 
-function doTap(){
-  if(!timing || !cur || !cur.rec || !lines.length) return;
-  if(au.paused){ toast('先播放，边听边点'); return; }
-  cur.rec.manual = cur.rec.manual || {};
-  cur.rec.manual[tapIdx] = Math.max(0, au.currentTime - TAP_LAG);
-  tapUndo.push(tapIdx);
-  recalcTimes(); persistRec(); syncCur(true);
-  const nx = nextUnmarked(tapIdx);
-  if(nx < 0){ setTiming(false); toast('全部打完，时间轴已对齐', 2600); return; }
-  tapIdx = nx; paintTap();
+async function shiftBy(d){
+  if(!cur || !cur.rec || !lines.length) return;
+  const now = shiftOf();
+  const v = Math.max(-SH_LIMIT, Math.min(SH_LIMIT, +(now + d).toFixed(2)));
+  if(v === now){ toast(d > 0 ? '已经到上限了' : '已经到下限了'); return; }
+  if(v) cur.rec.shift = v; else delete cur.rec.shift;
+  recalcTimes(); syncCur(true); paintShift();
+  await persistRec();
+  toast(!v ? '时间轴已归位' : (v > 0 ? '歌词晚 ' : '歌词早 ') + Math.abs(v).toFixed(2) + ' 秒', 1100);
 }
-$('#tapBtn').onclick = doTap;
 
-$('#btnUndo').onclick = async () => {
-  const i = tapUndo.pop();
-  if(i == null || !cur || !cur.rec){ toast('没有可撤的'); return; }
-  delete cur.rec.manual[i];
-  tapIdx = i;
-  recalcTimes(); await persistRec(); syncCur(true); paintTap();
+$('#shiftPanel').querySelectorAll('button[data-d]').forEach(b => {
+  b.onclick = () => shiftBy(parseFloat(b.dataset.d));
+});
+$('#shZero').onclick = async () => {
+  if(!cur || !cur.rec || !shiftOf()){ toast('没有偏移'); return; }
+  delete cur.rec.shift;
+  recalcTimes(); syncCur(true); paintShift();
+  await persistRec();
+  toast('时间轴已归位');
 };
-$('#btnSkip').onclick = () => {
-  if(!lines.length) return;
-  const nx = nextUnmarked(tapIdx);
-  if(nx < 0){ toast('后面没有未打点的句子了'); return; }
-  tapIdx = nx; paintTap();
-};
-async function nudge(d){
-  if(!cur || !cur.rec || !cur.rec.manual) return;
-  const m = cur.rec.manual;
-  let n = 0;
-  for(const k in m){ m[k] = Math.max(0, m[k] + d); n++; }
-  if(!n){ toast('还没打点'); return; }
-  recalcTimes(); await persistRec(); syncCur(true);
-  toast('整体 ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' 秒');
-}
-$('#btnMinus').onclick = () => nudge(-0.1);
-$('#btnPlus').onclick = () => nudge(0.1);
-$('#btnReset').onclick = async () => {
-  if(!cur || !cur.rec) return;
-  if(!Object.keys(cur.rec.manual || {}).length){ toast('还没打过点'); return; }
-  if(!confirm('清空这首歌手工打的点？')) return;
-  cur.rec.manual = {}; tapUndo = [];
-  tapIdx = firstUnmarked(0);
-  recalcTimes(); await persistRec(); syncCur(true); paintTap();
-  toast('已清空');
-};
+$('#shDone').onclick = () => setShift(false);
 
 /* 写不进存储时不能让界面一直转圈：给一次明确提示，本次照常可用，只是下次打开会丢 */
 let storageWarned = false;
@@ -2752,14 +2771,18 @@ $('#btnSave').onclick = async () => {
     const parsed = parseLyrics(raw, prettyName(cur.name));
     if(!parsed.entries.length){ mask(false); toast('没解析出歌词，检查一下格式'); return; }
     const prev = cur.rec || {};
-    const keep = $('#optKeep').checked && prev.manual;
+    /* 重贴歌词：行数没变说明只是改错字，老记录里手工校过的时间继续留着（行号还对得上）；
+       行数变了行号就错位了，宁可清掉走自动时间轴 */
+    const keepMan = prev.manual && prev.entries && prev.entries.length === parsed.entries.length ? prev.manual : {};
     cur.rec = {
       raw: raw, entries: parsed.entries, hasTs: parsed.hasTs,
-      manual: keep ? prev.manual : {}, dict: prev.dict || '',
+      manual: keepMan, dict: prev.dict || '',
       net: prev.net || '', netTl: prev.netTl || '', autoT: [],
       /* 人工断句跟着走：重贴歌词后逐行校验，对不上的那条自己作废 */
       seg: prev.seg || {}
     };
+    /* 整轴偏移是跟音频走的，换一版歌词照样适用 */
+    if(prev.shift) cur.rec.shift = prev.shift;
     /* 人工注音、本歌释义都属于这首歌，重贴歌词（改错字/换翻译）不该把它们弄丢 */
     if(prev.read && Object.keys(prev.read).length) cur.rec.read = prev.read;
     if(prev.gloss && Object.keys(prev.gloss).length) cur.rec.gloss = prev.gloss;
@@ -2779,7 +2802,7 @@ $('#btnSave').onclick = async () => {
     let src;
     if(hit) src = '（网易云时间轴对上 ' + hit + '/' + n + ' 句）';
     else if(parsed.hasTs) src = '（用了歌词自带的时间轴）';
-    else src = '（时间轴按句平均，可打点）';
+    else src = '（时间轴按句平均，可用「调轴」整体对齐）';
     toast('识别 ' + n + ' 句，' + m + ' 句有译文' + (filled ? '（补了 ' + filled + ' 句）' : '') + src, 3400);
   }catch(e){
     mask(false);
@@ -3088,6 +3111,8 @@ async function applyNet(id){
     entries: entries,
     hasTs: true, manual: {}, dict: prev0.dict || '', net: got.raw, netTl: tl, autoT: []
   };
+  /* 重新取轴只是换了时间来源，音频没变，用户调过的整体偏移继续有效 */
+  if(prev0.shift) cur.rec.shift = prev0.shift;
   if(prev0.read && Object.keys(prev0.read).length) cur.rec.read = prev0.read;
   if(prev0.gloss && Object.keys(prev0.gloss).length) cur.rec.gloss = prev0.gloss;
   await persistRec();
@@ -3685,7 +3710,8 @@ async function runDemo(){
   $('#pTime').textContent = '0:42 / 4:05';
   $('#list').classList.add('hidden');
   $('#player').classList.remove('hidden');
-  cur.rec = { hasTs: false, manual: {}, entries: demo.map(d => ({ t: null, jp: d[0], zh: d[1] })) };
+  /* 演示数据自带 9 秒一行的假时间轴：预览里没有音频，均分算不出间隔 */
+  cur.rec = { hasTs: true, manual: {}, entries: demo.map((d, i) => ({ t: i * 9, jp: d[0], zh: d[1] })) };
 
   /* ?demo&noengine：不经过分词/词典，注音写死，用来单看排版（无头环境 Worker 起不来） */
   if(location.search.indexOf('noengine') >= 0){
@@ -3701,6 +3727,7 @@ async function runDemo(){
       'ただ君の声を　覚えていたい': 'ただ<span class="hg" data-g="你"><ruby>君<rt>きみ</rt></ruby></span>の<span class="hg" data-g="声音"><ruby>声<rt>こえ</rt></ruby></span>を　<ruby>覚えて<rt>おぼえて</rt></ruby>いたい'
     };
     lines = demo.map((d, i) => ({ t: i * 9, jp: d[0], zh: d[1], html: hard[d[0]] || esc(d[0]) }));
+    recalcTimes();   /* 预览里也能试「调轴」：演示时间轴同样走统一偏移 */
     curIdx = 2;
     renderLyrics();
     paintCur();
