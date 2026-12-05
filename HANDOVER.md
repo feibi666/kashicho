@@ -254,9 +254,11 @@ kuromoji 其实给了答案，只是 worker 早期把它过滤掉了：
 
 ⚠️ `mergeTokens` 的例外表（`DICT`）救不了这事：它要求连续 token 拼起来**完全等于**表里的词，歌里写「立ち尽くした」，拼不出「立ち尽くす」，永远不命中。
 
-### 5.7 歌词容器的平滑滚动只在 JS 里指定
+### 5.7 歌词容器的平滑滚动只在 JS 里自己插值，不用 CSS、也不用原生 smooth
 
-`.lyrics` **不能**加 CSS `scroll-behavior:smooth`。加了以后连 `scrollTop = 0` 都变成动画，切歌回顶会触发一连串 scroll 事件，把「程序滚动」和「用户滑动」搅在一起（详见 §7 第一条）。平滑只在 `centerCur()` 里显式传 `behavior:'smooth'`。
+`.lyrics` **不能**加 CSS `scroll-behavior:smooth`。加了以后连 `scrollTop = 0` 都变成动画，切歌回顶会触发一连串 scroll 事件，把「程序滚动」和「用户滑动」搅在一起（详见 §7 第一条）。
+
+也不要再回到 `scrollTo({behavior:'smooth'})`——时长和缓动都归浏览器定，切下一句只挪一行时被压成很短的一段，iOS 上还是主线程逐帧插值，观感就是「跳着走」。现在由 `startCenterAnim()` / `animStep()` 用 rAF 逐帧写 `scrollTop`，细节见 §5.15。
 
 ### 5.8 MediaSession 的 `playbackState` 只有三态，`none` 是「销毁」
 
@@ -439,6 +441,40 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 
 ---
 
+### 5.15 切下一句时的居中滚动：改成 rAF 自绘（2026-12-05）
+
+**现象**：用户反馈「当前歌词切换下一句时，感觉帧数有点低」，要求「最高 90 帧，可自适应当前屏幕最高帧数」。
+
+**为什么原来会掉帧**：用的是 `box.scrollTo({top, behavior:'smooth'})`。
+
+1. 时长和缓动都归浏览器定，改不了。切下一句只挪一行（64px），Chrome 会把这个动画压得很短，看着像「一下跳过去」；iOS 上还是主线程逐帧插值，更容易抖。
+2. 同一个 rAF 循环里每帧还在写 `#pTime` 的 `textContent`——时间一秒才变一次，却每帧重写一遍，每写一次就是一次布局失效，跟滚动抢同一帧。
+
+**现在的做法**（`startCenterAnim()` / `animStep()`）：
+
+```js
+const MAX_FPS = 90, FRAME_GAP = 1000 / MAX_FPS;
+// 时长按距离定：min(520, 180 + dist*0.5)  —— 一行 64px≈212ms，封顶 520ms
+// 缓动：1-(1-p)^3（ease-out cubic），起手快、收尾稳
+box.scrollTop = animFrom + (animTo - animFrom) * e;   // 每帧直接写，不走 scrollTo
+```
+
+- **帧率跟着屏幕走**：rAF 天然同步刷新率，60Hz 屏一帧不丢跑满 60，90Hz 跑满 90。不用写 UA 判断。
+- **90 上限**：`animNext` 用**累加**节拍（`animNext = max(now, animNext + FRAME_GAP)`），不是「距上一帧不足 11.1ms 就丢」——后者在 120Hz 屏上正好掉成 60。累加才凑得出平均 90。位置按真实时间算，丢帧不会拖慢动画。
+- **`#pTime` 加字符串缓存**：只有真的变了才写 `textContent`。
+
+**三个必须记住的坑**：
+
+1. **`scrollend` 会在每次写 `scrollTop` 之后都触发一次**（不是只在整个动画结束时）。它一调 `endProgScroll()` 就把 `progScrolling` 清了，下一帧那条 scroll 事件就没人挡，被当成用户滑动 → `follow=false`，表现为「切两句之后歌词就不回正了」。所以 `endProgScroll()` 开头有 `if(animId) return;`。
+2. **最后一帧的 scroll 事件比标志位清得晚**。收尾不能当场解锁，要再等一帧：`requestAnimationFrame(() => { endProgScroll(); checkFab(); })`。
+3. **手指一碰就要交出控制权**（`handOffScroll()`，绑 `touchstart/wheel/mousedown`）。等动画跑完再判的话，手指往下拖、视口还在往回拽。但它**只停动画、不立刻清 `progScrolling`**，留 90ms 让最后一帧的 scroll 事件落地，否则点一下（不滑动）也会把跟随关掉。
+
+**性能顺带修的**：动画期间 scroll 事件直接 `return`（`if(animId || progScrolling) return;`），不再每帧调 `checkFab()` 去量 `getBoundingClientRect()`；`#back` 里先 `stopCenterAnim()` 再切页。
+
+**怎么验**：无头 Edge + CDP 起 `proto.html?demo&noengine`，铺 60 行，改 `curIdx` 触发居中，在 rAF 里采样 `#lyrics.scrollTop`，看三件事——位置是否逐帧递增（步长 4px 左右、不是 2 段跳）、`centerOffset` 是否 ≈0、`follow` 是否还是 `true`。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
@@ -533,7 +569,8 @@ Copy-Item index.html proto.html -Force
 | 听了半分钟还是「总0m」 | 早期 `statText` 只到分钟。`d559523` 起不足 1 分钟显示 `总7s` |
 | 单曲循环重开后歌词高亮停在最后一句，得手动点 | `ended` 只把 `currentTime` 拉回 0，没碰歌词状态。`f0c74e2` 起走 `restartSong()`：高亮回第一句 + `jumpTop()` + `follow = true` + `startTick()` |
 | 前奏里一行高亮都没有 | `syncCur` 会算出 `idx = -1`。`f0c74e2` 起 clamp 到 0，前奏停在第 1 句 |
-| 长距离回顶后跟随被关掉（高亮往下走、视口不动） | `centerCur` 的滚动保护原来固定 1.2 秒，长动画没走完就松手，后续 scroll 被当手指滑动。现按距离给时长（700ms + 距离，上限 2.5s） |
+| 长距离回顶后跟随被关掉（高亮往下走、视口不动） | 程序滚动期间 `progScrolling` 被提前清掉，后续 scroll 就被当成手指滑动。现在动画期间 `endProgScroll()` 直接 `return`，收尾还延后一帧（§5.15） |
+| 切下一句时滚动「一卡一卡」 | 原生 `behavior:'smooth'` 的时长缓动不可控，iOS 还是主线程插值；外加每帧重写 `#pTime` 的 `textContent` 抢布局。已改 rAF 自绘 + 90 帧上限（§5.15） |
 | 拿歌曲 id 去镜像换封面，图全是 404 | `types=pic` 的 `id` 参数要的是**图片 id**，喂歌曲 id 它不查库、直接拼成 `.../<歌曲id>.jpg` 返回（`1822869564.jpg` 实测 404）。要么先 `types=search` 按歌名搜、**按 id 对上那条**再取它的 `pic_id`，要么用官方 `api/song/detail` 拿 `album.picUrl`（但那个不返 CORS 头、也不认 `callback`，静态页读不到） |
 | 封面解析出来是偏移的乱码（flac） | `p += rd()` 这种复合赋值会**先读 p 的旧值**再算右值，rd 自己走的 4 字节白丢了。要写成 `const n = rd(); p += n;` |
 | 无头截图量 390px 尺寸不对 | 除了 `--window-size` 不可靠（§8.3），**无头 Edge 里 `?demo` 也常常没跑到**：`/json/list` 里第一个 page 不一定是你的页。可靠做法是 CDP 连上任意 page target → `Page.navigate` 到目标 URL → `Emulation.setDeviceMetricsOverride(390×844, dsf 2, mobile)` |

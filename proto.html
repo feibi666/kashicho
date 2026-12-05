@@ -2208,8 +2208,12 @@ au.addEventListener('timeupdate', () => {
   if(loopCheck() && curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
 });
 
+let pTimeTxt = '';
 function updProgress(t){
-  $('#pTime').textContent = fmt(t) + ' / ' + fmt(au.duration);
+  /* 时间标签一秒才变一次，却原来每帧都重写一遍 textContent——那是一次布局失效，
+     跟滚动动画抢同一帧。缓存一下字符串，只有真的变了才写 */
+  const txt = fmt(t) + ' / ' + fmt(au.duration);
+  if(txt !== pTimeTxt){ pTimeTxt = txt; $('#pTime').textContent = txt; }
   msSetPos();
   if(scrubbing) return;
   const p = au.duration ? t / au.duration : 0;
@@ -2231,22 +2235,83 @@ function syncCur(force){
 /* ================= 当前句居中 ================= */
 /* follow=true 时当前句自动滚到可视区正中；手指一滑就停止跟随，
    「回到当前句」按钮恢复。
-   判定方式：程序滚动期间 progScrolling=true，这期间的 scroll 事件一律忽略，
-   靠 scrollend 收尾（Chrome 114+），另加定时器兜底。
+   判定方式：自己推的滚动（animId 非 0）和 progScrolling 期间的 scroll 事件一律忽略，
+   手指一碰由 handOffScroll 立刻打断动画。
    旧实现用「距上次程序滚动 >700ms 即算用户滑动」，但切歌回顶本身就是一次
-   长距离平滑动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
+   长距离动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
    follow 直接关掉，于是高亮一路往下走却不再回正。 */
 let follow = true, centerTimer = 0, progScrolling = false, progTimer = 0;
 
 function endProgScroll(){
+  /* 动画还在跑就别解锁：每写一次 scrollTop 浏览器都会补发一个 scrollend，
+     提前清掉 progScrolling 的话，下一帧那条 scroll 事件就没人挡了，
+     会被当成用户滑动、把跟随关掉（表现为切两句之后歌词就不回正了） */
+  if(animId) return;
   progScrolling = false;
   clearTimeout(progTimer);
   progTimer = 0;
 }
 
+/* ---------- 自绘滚动动画 ---------- */
+/* 原来用 box.scrollTo({behavior:'smooth'})：时长和缓动都归浏览器定，切下一句
+   只挪一行时被压成很短的一段，iOS 上还是主线程逐帧插值，看着就是「跳着走」。
+   改成 rAF 自己插值：rAF 天然跟屏幕刷新率同步，60/90/120Hz 屏自动跑满，
+   不用为不同屏幕写分支。
+   帧率上限 90 —— 120Hz 屏上按 1000/90 的节拍丢帧，省点电、观感也够；
+   60Hz 屏上一帧不丢，等于跑满 60。 */
+const MAX_FPS = 90, FRAME_GAP = 1000 / MAX_FPS;
+let animId = 0, animT0 = 0, animDur = 0, animFrom = 0, animTo = 0, animNext = 0, animBox = null;
+
+function stopCenterAnim(){
+  if(animId){ cancelAnimationFrame(animId); animId = 0; }
+}
+
+function animStep(now){
+  animId = 0;
+  /* 节拍是累加出来的，不是「距上一帧不足 11.1ms 就丢」——后者在 120Hz 上会
+     正好掉成 60。累加才凑得出平均 90。位置按真实时间算，丢帧也不拖慢动画 */
+  if(now - animNext < -0.5){ animId = requestAnimationFrame(animStep); return; }
+  animNext = Math.max(now, animNext + FRAME_GAP);
+  const p = animDur > 0 ? Math.min(1, (now - animT0) / animDur) : 1;
+  /* ease-out cubic：起手快、收尾稳，切句时没有「慢慢起步」的拖沓感 */
+  const e = 1 - Math.pow(1 - p, 3);
+  if(animBox) animBox.scrollTop = animFrom + (animTo - animFrom) * e;
+  if(p < 1){ animId = requestAnimationFrame(animStep); return; }
+  if(animBox) animBox.scrollTop = animTo;
+  /* 收尾不能当场解锁：最后一帧写下的 scrollTop 会在「下一帧的 rAF 之前」派发
+     scroll 事件，那时 animId 已经归零，只剩 progScrolling 挡着。当场清掉的话
+     这次事件就成了「用户滑动」，跟随被误关、高亮一路往下走却不再回正。
+     所以再等一帧，让事件先落地 */
+  requestAnimationFrame(() => { endProgScroll(); checkFab(); });
+}
+
+function startCenterAnim(box, to, dist){
+  stopCenterAnim();
+  animBox = box;
+  animFrom = box.scrollTop;
+  animTo = to;
+  /* 按距离定长：一行 64px ≈ 212ms，跨半屏 400px ≈ 380ms，封顶 520ms。
+     短距离要的是跟手，长距离（单句循环回顶）才需要看清过程 */
+  animDur = Math.min(520, 180 + dist * 0.5);
+  animT0 = performance.now();
+  animNext = 0;
+  animId = requestAnimationFrame(animStep);
+}
+
+/* 手指一碰就把动画交还给用户，不等它跑完——否则手指往下拖、视口还在往回拽。
+   不立刻清 progScrolling：留 90ms 让动画最后一帧的 scroll 事件落地，
+   免得被当成用户滑动、把跟随误关掉 */
+function handOffScroll(){
+  if(!animId) return;
+  stopCenterAnim();
+  clearTimeout(progTimer);
+  progTimer = setTimeout(endProgScroll, 90);
+}
+
 /* 瞬时回顶：哪怕不是平滑滚动，scrollTop 一变也会触发一次 scroll 事件，
    不挡一下就会被当成用户滑动，follow 立刻被关。 */
 function jumpTop(){
+  stopCenterAnim();
   progScrolling = true;
   clearTimeout(progTimer);
   progTimer = setTimeout(endProgScroll, 150);
@@ -2263,15 +2328,14 @@ function centerCur(){
   const max = Math.max(0, box.scrollHeight - box.clientHeight);
   const top = Math.max(0, Math.min(max, target));
   /* 位置本来就对（第一句贴顶时常见）就别开保护，否则会白吞 1.2 秒的用户滑动 */
-  if(Math.abs(top - box.scrollTop) < 1){ endProgScroll(); return; }
+  if(Math.abs(top - box.scrollTop) < 1){ stopCenterAnim(); endProgScroll(); return; }
+  const dist = Math.abs(top - box.scrollTop);
   progScrolling = true;
   clearTimeout(progTimer);
-  /* 兜底：scrollend 不触发时（动画被吃掉）也能解除，别把用户滑动一直吞掉。
-     按距离给时长：循环回顶常常要从最底部滚回顶部，固定 1.2 秒会在动画中途松手，
-     后面的 scroll 就被当成手指滑动，follow 一关，高亮往下走、视口却不动 */
-  const dist = Math.abs(top - box.scrollTop);
-  progTimer = setTimeout(endProgScroll, 700 + Math.min(1800, dist));
-  box.scrollTo({ top, behavior: 'smooth' });
+  /* 兜底：rAF 被浏览器掐掉（切后台）时也能解除，别把用户滑动一直吞掉。
+     必须长于动画本身，正常收尾由 animStep 自己调 endProgScroll */
+  progTimer = setTimeout(endProgScroll, 900 + Math.min(1800, dist));
+  startCenterAnim(box, top, dist);
 }
 
 function scheduleCenter(){
@@ -2627,6 +2691,9 @@ $('#seek').onchange = () => { scrubbing = false; syncCur(true); };
 
 $('#back').onclick = () => {
   au.pause();
+  /* 正在居中滚动就先掐掉，别对着已经藏起来的列表继续写 scrollTop */
+  stopCenterAnim();
+  endProgScroll();
   $('#player').classList.add('hidden');
   $('#list').classList.remove('hidden');
   stopLoop();
@@ -2643,17 +2710,22 @@ $('#fab').onclick = () => {
   centerCur();
 };
 
-/* 用户自己滑动 → 停止跟随。程序滚动期间（centerCur 发起、到 scrollend 为止）
-   的 scroll 事件全部忽略，不再靠时间戳猜。手指开始拖时平滑动画会被打断，
-   scrollend 随后触发解除标志，之后的滚动就都算用户的。 */
+/* 用户自己滑动 → 停止跟随。程序动画期间（animId 非 0）的 scroll 事件一律忽略，
+   不再靠时间戳猜。手指一碰就 handOffScroll 打断动画，后续滚动才算用户的。 */
 $('#lyrics').addEventListener('scroll', () => {
-  if(follow && !progScrolling){
+  /* 自己推出来的滚动：既不关跟随，也不必每帧去量一遍位置（checkFab 动画结束再算） */
+  if(animId || progScrolling) return;
+  if(follow){
     follow = false;
     $('#fab').classList.remove('hidden');
   }
   checkFab();
 }, { passive: true });
 $('#lyrics').addEventListener('scrollend', endProgScroll, { passive: true });
+/* 触摸/滚轮/拖滚动条都算接管：立刻停掉自绘动画，把视口还给手指 */
+['touchstart', 'wheel', 'mousedown'].forEach(ev =>
+  $('#lyrics').addEventListener(ev, handOffScroll, { passive: true })
+);
 
 /* ================= 打点校时 ================= */
 /* 手点必然慢半拍，统一减掉一个固定值，比让用户去抢那一瞬间靠谱 */
