@@ -3,7 +3,11 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-05 上午 · 对应提交 `8afa84c` · 线上 `SHELL v32` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-05 下午 · 对应提交 `d6d6c3d` · 线上 `SHELL v33` / `DICT v4` / Worker `?v=13`
+>
+> ✅ **启动提速**（`d6d6c3d`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
+> 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
+> 线上实测 TTFB 3–8ms、`DOMContentLoaded` 13–17ms。详见 §5.14。
 >
 > ✅ **改名 + 换图标已上线**（`8afa84c`）：`歌詞帳` → **肥嘟嘟日语歌**，图标换成手绘猪 DJ（1254 WebP → PNG 512/192/180）。
 > 标识符（库名、`BAK_APP`、缓存前缀、`start_url`）都没动，老数据和老备份照常可用。详见 §5.13。
@@ -22,7 +26,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `8afa84c`（改名「肥嘟嘟日语歌」+ 新图标；`SHELL v32`，proto 与 index 只差自检条 4/32） |
+| 当前 HEAD | `d6d6c3d`（启动改缓存优先；`SHELL v33`，proto 与 index 只差自检条 4/32） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -269,18 +273,21 @@ kuromoji 其实给了答案，只是 worker 早期把它过滤掉了：
 3. 想解套就得 bump `SHELL` 换缓存名，可 **`sw.js` 自己也受 GitHub Pages 的 `Cache-Control: max-age=600` 约束**（实测 `/`、`/index.html`、`/sw.js`、`/manifest.json` 全是 `max-age=600`）。注册时没传 `updateViaCache`，默认 `'imports'` 表示主脚本仍走 HTTP 缓存 → 改完 sw.js 最多要等 10 分钟浏览器才发现有新版本。用户反复重开窗口**不会**绕过这个 HTTP 缓存。
 4. 更隐蔽：`install` 里的 `c.addAll(ASSETS)` 同样走普通 fetch，会再次命中 HTTP 缓存 → 新 SW 装进缓存的**可能还是旧 HTML**，形成自我延续。
 
-**现在的做法**（三者缺一不可）：
+**现在的做法**（注意：导航是**缓存优先**，这一条 2026-12-05 又改过一次，原因见 §5.14）：
 
 ```js
-// sw.js：导航一律网络优先，且强制绕过 HTTP 缓存
+// sw.js：导航先给缓存，后台用 no-cache 回源校验
 const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.html$/.test(url.pathname);
 if(isHtml){
-  const r = await fetch(req, { cache: 'reload' });   // 拿不到才回落缓存，离线能力保留
-  ...
+  const net = fetch(req.url, { cache: 'no-cache' });   // 后台跑，不挡首帧
+  e.waitUntil(net);
+  e.respondWith((await caches.match(req, { ignoreSearch: true })) || net);
 }
 // sw.js：precache 逐个 cache:'reload'，单条失败不影响其它（addAll 是全军覆没）
 // index.html / proto.html：注册时 updateViaCache:'none' + 主动 reg.update()
 ```
+
+**别再改回「网络优先 + `cache:'reload'`」**——那样每次启动都要把 174KB 的 HTML 重新下一遍，正是 §5.14 那个「打开先闪几秒图标」的病根。缓存优先之所以不会重新掉进本节这个坑，是因为回源用的是 `no-cache`（会去问服务器，只是有 ETag 时只回 304），而不是默认策略（会被 600s HTTP 缓存挡住）。
 
 静态资源（`kuromoji.js`、图标）**保持缓存优先**，别跟着改——体积大、几乎不变，改了就白费流量。词典代理逻辑不动。
 
@@ -403,12 +410,40 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 
 ---
 
+### 5.14 从主屏打开时「先闪几秒 App 图标」（`d6d6c3d` 修的）
+
+**现象**：用户 2026-12-05 反馈「每次打开应用会显示几秒 APP 图标，不要这个功能」。
+
+**这层画面不是我们画的**。安卓打开一个已安装的 PWA，浏览器会先盖一张系统启动页：`background_color` 打底 + manifest 里那颗图标居中，**直到页面画出第一帧**才撤掉。代码里没有任何 splash 元素（`#mask` 是转圈 + 文字，不是图标）。所以「几秒」= 首帧来得晚，宿主的锅在加载路径。
+
+**真因**：`sw.js` 的导航是「网络优先 + `cache:'reload'`」（§5.9 当时为了解掉「改了不生效」特意这么写的）。等于**每次启动**都把 174KB 的 HTML 从 GitHub Pages 重新下一遍，绕开 HTTP 缓存。实测这一步：本机直连 TTFB 600–1000ms，换成手机 + 国内线路就是几秒，启动页就一直僵在那儿。
+
+**改法**：导航改成缓存优先 + 后台校验。
+
+| 项 | 值 |
+|---|---|
+| 首帧（线上实测） | `transferSize=0`、TTFB **3–8ms**、`DOMContentLoaded` **13–17ms** |
+| 改前（同机同网） | TTFB 99–230ms、`DOMContentLoaded` 999–1549ms、整次导航 1.0–1.6s |
+| 后台校验的请求 | `cache:'no-cache'`（**不是** 默认策略，也不是 `reload`） |
+
+三个不能踩的点：
+
+1. **必须用 `no-cache`**。默认策略会吃到 GitHub Pages 的 `max-age=600`，退回 §5.9 那个「改完不生效」的老坑；`reload` 又是每次整包重下。`no-cache` 会去问服务器，内容没变只回 304。
+2. **`'./'` 和 `'./index.html'` 两个键都要写**。precache 两个都有，`match()` 先命中的那个如果不更新，就永远返回旧内容。
+3. **`put` 要 await 在 fetch 链里**。只 `waitUntil` 那个 fetch，SW 可能在被写完之前被回收，缓存永远停在旧版。
+
+**代价（已知并接受）**：没有 bump `SHELL` 就改 HTML 时，新内容**下一次启动**才生效（第一次先给旧缓存）。正常发版都 bump 了 `SHELL`，安装阶段就 precache 了新 HTML，所以用户不会真的落后一版。
+
+**别指望彻底去掉那张启动页**：manifest 没有关闭它的开关，`standalone` / `minimal-ui` / `fullscreen` 都会有。唯一的办法是把 `display` 改成 `browser`——图标点开就变成带地址栏的普通标签页，得不偿失。首帧做到几十毫秒，它就是一眨眼。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
 > 改完跑语法自检 → 提交推送，请用户在 `https://feibi666.github.io/kashicho/proto.html` 上验收。
 > **用户明确说「发布」之后**才做 §6.1 同步到 `index.html` 并 bump `SHELL`。
-> 只改 proto 不 bump `SHELL`：它不在 `ASSETS` 里，且所有 `.html` 走网络优先，改完立即生效。
+> 只改 proto 不 bump `SHELL`：它不在 `ASSETS` 里（缓存永远不命中，每次都从网络拿），改完立即生效。
 
 1. 改代码（默认改 `proto.html`）
 2. 动了 `dict-worker.js` → `index.html` 里的 `?v=N` 加一
@@ -738,3 +773,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `480ccbf` | 断句的间隙热区加宽：间隙要看着窄（词内几乎贴着），但 6px 宽的按钮手指点不中，用不占布局的 `::before` 把点击区撑到 14px。实测 `elementFromPoint` 在中心 ±6px 仍命中 |
 | `8bfdf09` | **正式版上线**：`91b6bef` / `480ccbf` / `a36441f` / `896cbb6` / `e2211de` 五次 proto 改动全部同步进 `index.html`（断句 tab + 同句联动 + 相册选封面 + 封面进备份）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中；正式版页（无查询串）冒烟：11 行 demo 渲染、tab 顺序 `seg,copy,read,gloss`、点间隙 7→8 个词并写 `rec.seg`、还原后清空、`buildBackup()` 返回 `ver 2` 带 `covers`、零异常（`SHELL v31`） |
 | `8afa84c` | **改名 + 换图标**（`SHELL v32`）：`歌詞帳` → **肥嘟嘟日语歌**（manifest / `<title>` / `#list h1` / 备份报错文案 / MediaSession 兜底字段 / 新增 `apple-mobile-web-app-title`）；标识符一律未动（库名、`BAK_APP`、缓存前缀、`start_url`/`scope`/`id`）。图标 1254 WebP → PNG 512/192/180（Pillow LANCZOS），**不发 WebP**（iOS apple-touch-icon 只认 PNG）；满幅图兼作 `maskable`。加窄屏规则 `@media (max-width:379px){#list h1 span{display:none}}`，390 单行、360/320 只留标题不折行。详见 §5.13 |
+| `d6d6c3d` | **启动改成缓存优先**（`SHELL v33`）：用户反馈「打开先闪几秒 App 图标」。那不是我们画的，是安卓给已安装 PWA 盖的系统启动页（图标 + `background_color`），**一直盖到页面画出第一帧**；而 `sw.js` 导航当时是「网络优先 + `cache:'reload'`」，每次启动重下 174KB HTML，国内线路就是几秒。改成缓存优先 + 后台 `cache:'no-cache'` 校验（`'./'` 与 `'./index.html'` 两个键都写、`put` await 在链里）。线上实测 `transferSize=0`、TTFB 3–8ms、DCL 13–17ms（改前 99–230ms / 999–1549ms）；断网仍可开。代价：没 bump `SHELL` 就改 HTML 时新内容下一次启动才生效。详见 §5.14 |
