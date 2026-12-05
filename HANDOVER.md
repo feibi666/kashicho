@@ -3,11 +3,11 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-05 下午 · 对应提交 `d6d6c3d` · 线上 `SHELL v33` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-05 下午 · 对应提交 `bfaf8c5` · 线上 `SHELL v34` / `DICT v4` / Worker `?v=13`
 >
-> ✅ **启动提速**（`d6d6c3d`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
+> ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
-> 线上实测 TTFB 3–8ms、`DOMContentLoaded` 13–17ms。详见 §5.14。
+> 线上实测 TTFB 3–8ms、`DOMContentLoaded` 13–17ms。`bfaf8c5` 补掉一个连带漏洞：`proto.html` 会把原型页写进正式版缓存。详见 §5.14。
 >
 > ✅ **改名 + 换图标已上线**（`8afa84c`）：`歌詞帳` → **肥嘟嘟日语歌**，图标换成手绘猪 DJ（1254 WebP → PNG 512/192/180）。
 > 标识符（库名、`BAK_APP`、缓存前缀、`start_url`）都没动，老数据和老备份照常可用。详见 §5.13。
@@ -26,7 +26,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `d6d6c3d`（启动改缓存优先；`SHELL v33`，proto 与 index 只差自检条 4/32） |
+| 当前 HEAD | `bfaf8c5`（启动改缓存优先 + 原型页不污染缓存；`SHELL v34`，proto 与 index 只差自检条 4/32） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -431,6 +431,7 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 1. **必须用 `no-cache`**。默认策略会吃到 GitHub Pages 的 `max-age=600`，退回 §5.9 那个「改完不生效」的老坑；`reload` 又是每次整包重下。`no-cache` 会去问服务器，内容没变只回 304。
 2. **`'./'` 和 `'./index.html'` 两个键都要写**。precache 两个都有，`match()` 先命中的那个如果不更新，就永远返回旧内容。
 3. **`put` 要 await 在 fetch 链里**。只 `waitUntil` 那个 fetch，SW 可能在被写完之前被回收，缓存永远停在旧版。
+4. **只让「应用本体」走这条分支**（`bfaf8c5`，`SHELL v34`）。`proto.html` 也在 scope 里、也是 `.html` 导航，如果跟着走缓存优先，它会把**原型页内容**写进 `'./index.html'` 和 `'./'`，之后从主屏打开看到的就是带自检条的原型页。现在用 `self.registration.scope` 算出 `scopePath`，只认 `scopePath` / 去掉尾斜杠的 `scopeBase` / `scopePath + 'index.html'`，其余 `.html` 一律 `fetch(..., {cache:'no-cache'})` 回源且**不写缓存**——顺带保住「改完 proto 立刻能看到」。
 
 **代价（已知并接受）**：没有 bump `SHELL` 就改 HTML 时，新内容**下一次启动**才生效（第一次先给旧缓存）。正常发版都 bump 了 `SHELL`，安装阶段就 precache 了新 HTML，所以用户不会真的落后一版。
 
@@ -774,3 +775,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `8bfdf09` | **正式版上线**：`91b6bef` / `480ccbf` / `a36441f` / `896cbb6` / `e2211de` 五次 proto 改动全部同步进 `index.html`（断句 tab + 同句联动 + 相册选封面 + 封面进备份）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中；正式版页（无查询串）冒烟：11 行 demo 渲染、tab 顺序 `seg,copy,read,gloss`、点间隙 7→8 个词并写 `rec.seg`、还原后清空、`buildBackup()` 返回 `ver 2` 带 `covers`、零异常（`SHELL v31`） |
 | `8afa84c` | **改名 + 换图标**（`SHELL v32`）：`歌詞帳` → **肥嘟嘟日语歌**（manifest / `<title>` / `#list h1` / 备份报错文案 / MediaSession 兜底字段 / 新增 `apple-mobile-web-app-title`）；标识符一律未动（库名、`BAK_APP`、缓存前缀、`start_url`/`scope`/`id`）。图标 1254 WebP → PNG 512/192/180（Pillow LANCZOS），**不发 WebP**（iOS apple-touch-icon 只认 PNG）；满幅图兼作 `maskable`。加窄屏规则 `@media (max-width:379px){#list h1 span{display:none}}`，390 单行、360/320 只留标题不折行。详见 §5.13 |
 | `d6d6c3d` | **启动改成缓存优先**（`SHELL v33`）：用户反馈「打开先闪几秒 App 图标」。那不是我们画的，是安卓给已安装 PWA 盖的系统启动页（图标 + `background_color`），**一直盖到页面画出第一帧**；而 `sw.js` 导航当时是「网络优先 + `cache:'reload'`」，每次启动重下 174KB HTML，国内线路就是几秒。改成缓存优先 + 后台 `cache:'no-cache'` 校验（`'./'` 与 `'./index.html'` 两个键都写、`put` await 在链里）。线上实测 `transferSize=0`、TTFB 3–8ms、DCL 13–17ms（改前 99–230ms / 999–1549ms）；断网仍可开。代价：没 bump `SHELL` 就改 HTML 时新内容下一次启动才生效。详见 §5.14 |
+| `bfaf8c5` | **堵住缓存污染**（`SHELL v34`）：v33 的缓存优先分支按 `.html` 匹配，`proto.html` 同在一个 scope 里 → 打开原型页会把**原型内容写进** `'./index.html'` 和 `'./'`，之后从主屏打开看到的是带自检条的原型页。改成用 `self.registration.scope` 判定，只认 `scopePath` / `scopeBase` / `scopePath + 'index.html'`，其余 `.html` 走 `no-cache` 回源且不写缓存（proto 仍即时生效）。实测开过 proto 后缓存字节数不变、`envbar` 仍为 false，正式版 TTFB 6ms、`transferSize=0`、零异常 |
