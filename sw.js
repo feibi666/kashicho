@@ -1,4 +1,4 @@
-const SHELL = 'kashicho-shell-v32';
+const SHELL = 'kashicho-shell-v33';
 const DICT = 'kashicho-dict-v4';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-180.png', './icon-512.png', './kuromoji.js', './dict-worker.js'];
 
@@ -66,27 +66,40 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* 页面本身（导航、刷新、从主屏图标打开）一律**网络优先**。
-     早先是缓存优先「命中就返回、新内容只写进缓存下次再说」，而 './' 和 './index.html'
-     又都在 ASSETS 里被 precache 了 —— 结果正式版 HTML 被锁死在缓存里，改完代码要
-     bump SHELL 才可能更新；而 bump 后的 sw.js 自己又受 GitHub Pages 的 600s HTTP
-     缓存限制，用户连划七八次窗口都还看到旧版（proto.html 不在 ASSETS 里，所以
-     原型页一直正常，这更让人误判成「正式版代码不对」）。
-     现在：在线永远拿最新 HTML，断网才回落到缓存，离线能力不受影响 */
+  /* 页面本身（导航、刷新、从主屏图标打开）：**缓存优先 + 后台校验**。
+     这一条是为启动速度定的，别改回网络优先。
+
+     从主屏图标打开时，安卓会先盖一层系统启动页（就是那颗 App 图标 + background_color），
+     直到页面画出第一帧才撤掉。所以「打开时先闪几秒图标」= 首帧来得晚。曾经这里是
+     网络优先、还用 cache:'reload' 绕过 HTTP 缓存，等于每次启动都去 GitHub Pages
+     重新下一遍 174KB 的 HTML，国内单次 1s 起，手机网络更久 —— 启动页就那么僵着。
+
+     现在的顺序：先把缓存里的 HTML 交出去（毫秒级，启动页一眨眼就没了），
+     同时后台用 no-cache 回源：有 ETag 时只回 304，几乎不耗流量。
+     注意必须 no-cache 而不是默认策略 —— 默认会吃到 GitHub Pages 的 600s HTTP 缓存，
+     那正是 v24 之前「改完代码死活不生效」的根源（§5.8/5.9）。
+     新内容落进缓存后**下一次启动**生效；平时发版都会 bump SHELL，安装阶段就已经
+     precache 了新 HTML，所以用户不会真的落后一版。 */
   const isHtml = req.mode === 'navigate' ||
                  url.pathname.endsWith('/') ||
                  /\.html$/.test(url.pathname);
   if(isHtml){
-    e.respondWith((async () => {
-      const c = await caches.open(SHELL);
-      try{
-        const r = await fetch(req, { cache: 'reload' });
-        if(r && r.ok) c.put(req, r.clone()).catch(() => {});
+    const open = caches.open(SHELL);
+    /* 后台校验。'./' 和 './index.html' 是同一份内容，两个键都刷，否则 match 命中的那个永远是旧的 */
+    const net = open.then(c => fetch(req.url, { cache: 'no-cache' })
+      .then(async r => {
+        if(!r || !r.ok) return null;
+        /* 等写完再返回，否则 SW 可能在 put 落盘前被回收，缓存永远停在旧版 */
+        await Promise.all(['./index.html', './'].map(k => c.put(k, r.clone()).catch(() => {})));
         return r;
-      }catch(err){
-        const hit = await c.match(req, { ignoreSearch: true }) || await c.match('./index.html');
-        return hit || Response.error();
-      }
+      })
+      .catch(() => null));
+    e.waitUntil(net);                 /* 必须在这里同步登记，await 之后会被判定为事件已结束 */
+    e.respondWith((async () => {
+      const c = await open;
+      const hit = await c.match(req, { ignoreSearch: true }) || await c.match('./index.html');
+      if(hit) return hit;             /* 命中就走，不等网络 */
+      return (await net) || Response.error();
     })());
     return;
   }
