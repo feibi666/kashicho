@@ -3,10 +3,10 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-04 凌晨 · 对应提交 `8bfdf09` · 线上 `SHELL v31` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-05 上午 · 对应提交 `8afa84c` · 线上 `SHELL v32` / `DICT v4` / Worker `?v=13`
 >
-> ✅ **`proto.html` 与 `index.html` 已同步**（`8bfdf09`）：断句 tab + 同句联动、相册选封面、封面进备份
-> 三件一起发布（`SHELL v30` → `v31`）。差异回到环境自检条的 **4/32**，`envbar` 零命中。
+> ✅ **改名 + 换图标已上线**（`8afa84c`）：`歌詞帳` → **肥嘟嘟日语歌**，图标换成手绘猪 DJ（1254 WebP → PNG 512/192/180）。
+> 标识符（库名、`BAK_APP`、缓存前缀、`start_url`）都没动，老数据和老备份照常可用。详见 §5.13。
 >
 > ✅ v17–v22 那一批 proto 改动（居中跟随、屏幕常亮、只标汉字、释义点线、字典形释义、吸收闸门）
 > 已于 `edd08a0` 全部同步进 `index.html`。但**当时上线后真机全都没生效**，真因是 SW 缓存策略（§5.8），
@@ -22,7 +22,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `8bfdf09`（正式版已同步：断句 tab + 同句联动 + 相册选封面 + 封面进备份；`SHELL v31`） |
+| 当前 HEAD | `8afa84c`（改名「肥嘟嘟日语歌」+ 新图标；`SHELL v32`，proto 与 index 只差自检条 4/32） |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -376,6 +376,33 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 
 ---
 
+### 5.13 应用名与图标（肥嘟嘟日语歌 / `SHELL v32`）
+
+**显示名改了，标识符一个都不能改。** 改名前叫「歌詞帳」，现在叫「肥嘟嘟日语歌」。改名只动这些：
+
+| 要改 | 位置 |
+|---|---|
+| `name` / `short_name` | `manifest.json`（两个都写全名，6 个字安卓主屏放得下） |
+| 文档标题 | `index.html` `<title>`、`proto.html` `<title>… · 原型>` |
+| 页头 | `#list h1`（副标题 `假名注音 · 逐句译文` 保留） |
+| 备份不匹配提示 | `'不是…的备份文件'` |
+| 锁屏兜底字段 | `MediaSession` 的 `title`/`artist`/`album` 缺省值 |
+| `apple-mobile-web-app-title` | 新增的 meta，不加的话 iOS 加主屏会用整页标题 |
+
+**绝对不能跟着改**：IndexedDB 库名 `kashicho`、`BAK_APP='kashicho'`、SW 缓存前缀 `kashicho-shell-` / `kashicho-dict-`、导出文件名前缀、`manifest` 的 `start_url` / `scope` / `id`。前四个决定老数据和老备份还能不能用；最后三个决定 Chrome 认不认这是同一个应用（改了会在主屏多出一个图标，旧数据留在旧图标下）。
+
+**图标**：源图 1254×1254 无损 WebP，用 Pillow（`Image.LANCZOS`）转 PNG，出 `icon-512.png`（389KB）/ `icon-192.png`（70KB）/ `icon-180.png`（63KB，给 `apple-touch-icon`）。
+
+- **不发 WebP**：iOS 的 `apple-touch-icon` 只认 PNG，桌面快捷方式那条链路对 WebP 也不一致。manifest 里写成 `type: image/webp` 在安卓能用，但三个客户端里有两个不行，不值。
+- **同一张 512 兼作 `maskable`**：图是满幅的（四角就是画面本身），安卓的圆形/方圆遮罩裁掉的只是星空背景。改成上一版那种「圆角画在图里、角上是纯黑」的图，被遮罩后会露出四个黑角，**必须先把角补齐再出 maskable**。
+- 512 有 390KB，因为进了 `ASSETS` 被 precache，只下一次。想瘦身可以转 256 色，但渐变会出色带，现在这个体积可以接受。
+
+**页头窄屏**：名字 6 个字，390px 下「标题＋副标题」单行放得下（实测 235px，不压按钮）；360px 及以下会折成两行、把页头抬高一截，所以加了 `@media (max-width:379px){#list h1 span{display:none}}`，窄屏只留标题。
+
+**真机预期**：已安装的 PWA 换图标，安卓启动器缓存很顽固，常见表现是图标还是旧的、标题已经新了。真要换通常得「长按图标 → 卸载 → 重新安装」。这属于客户端行为，代码侧只能保证线上文件是新的。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
@@ -438,6 +465,7 @@ Copy-Item index.html proto.html -Force
 
 - `git push` 把进度写 stderr，PS 5.1 当 `NativeCommandError`，红字 + 退出码 1，但**实际成功**。以 `git ls-remote --heads origin main` 的 hash 为准
 - 同理 `Get-Content` 输出中文会乱码，核对线上用 ASCII 特征串
+- **Clash 没开时 `-c http.proxy=…:7897` 会直接 `Failed to connect … over proxy`**。2026-12-05 遇到过一次：先 `Test-NetConnection 127.0.0.1 -Port 7897` 确认端口死没死，直连能通就改用 `git -c http.proxy= -c https.proxy= push origin main`（把代理显式清空，别只删参数——环境变量里可能还留着）
 
 ---
 
@@ -709,3 +737,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `91b6bef` | **断句 tab**（已由 `8bfdf09` 发布）：词面板最左加第 4 个 tab，句子铺成「一字一间隙」，点一下切开、再点合回；存 `rec.seg[行号]` 词串（`join` 自校验），歌词渲染 / 查词 / 注音 / 释义范围四处共用同一份切法；顺手修掉切 tab 太快时旧渲染盖掉新内容的竞态（`wsGen`）。详见 §5.11 |
 | `480ccbf` | 断句的间隙热区加宽：间隙要看着窄（词内几乎贴着），但 6px 宽的按钮手指点不中，用不占布局的 `::before` 把点击区撑到 14px。实测 `elementFromPoint` 在中心 ±6px 仍命中 |
 | `8bfdf09` | **正式版上线**：`91b6bef` / `480ccbf` / `a36441f` / `896cbb6` / `e2211de` 五次 proto 改动全部同步进 `index.html`（断句 tab + 同句联动 + 相册选封面 + 封面进备份）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中；正式版页（无查询串）冒烟：11 行 demo 渲染、tab 顺序 `seg,copy,read,gloss`、点间隙 7→8 个词并写 `rec.seg`、还原后清空、`buildBackup()` 返回 `ver 2` 带 `covers`、零异常（`SHELL v31`） |
+| `8afa84c` | **改名 + 换图标**（`SHELL v32`）：`歌詞帳` → **肥嘟嘟日语歌**（manifest / `<title>` / `#list h1` / 备份报错文案 / MediaSession 兜底字段 / 新增 `apple-mobile-web-app-title`）；标识符一律未动（库名、`BAK_APP`、缓存前缀、`start_url`/`scope`/`id`）。图标 1254 WebP → PNG 512/192/180（Pillow LANCZOS），**不发 WebP**（iOS apple-touch-icon 只认 PNG）；满幅图兼作 `maskable`。加窄屏规则 `@media (max-width:379px){#list h1 span{display:none}}`，390 单行、360/320 只留标题不折行。详见 §5.13 |
