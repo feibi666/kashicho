@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#FBFAF7">
-<title>肥嘟嘟日语歌</title>
+<title>肥嘟嘟音乐</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
-<meta name="apple-mobile-web-app-title" content="肥嘟嘟日语歌">
+<meta name="apple-mobile-web-app-title" content="肥嘟嘟音乐">
 <style>
 :root{
   --bg:#FBFAF7; --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
@@ -304,7 +304,7 @@ input[type=text]::placeholder{color:var(--faint)}
 
 <!-- ========== 歌单 ========== -->
 <div id="list" class="page">
-  <header><h1>肥嘟嘟日语歌<span>假名注音 · 逐句译文</span></h1>
+  <header><h1>肥嘟嘟音乐<span>假名注音 · 逐句译文</span></h1>
     <button class="hact" id="btnExport">备份</button>
     <button class="hact" id="btnImport">恢复</button>
   </header>
@@ -2893,7 +2893,7 @@ async function loadBackup(file){
   try{ j = JSON.parse(txt); }
   catch(e){ toast('不是 JSON，或者文件坏了'); return; }
   if(!j || j.app !== BAK_APP || !j.lyrics || typeof j.lyrics !== 'object'){
-    toast('不是肥嘟嘟日语歌的备份文件'); return;
+    toast('不是肥嘟嘟音乐的备份文件'); return;
   }
   const names = Object.keys(j.lyrics);
   if(!names.length && !Object.keys(j.gloss || {}).length){ toast('这份备份是空的'); return; }
@@ -3524,9 +3524,9 @@ function msSetMetadata(name){
   const n = nameOf(name || (cur && cur.name) || '');
   try{
     MS.metadata = new MediaMetadata({
-      title: n.title || '肥嘟嘟日语歌',
-      artist: n.artist || '肥嘟嘟日语歌',
-      album: n.from || '肥嘟嘟日语歌',
+      title: n.title || '肥嘟嘟音乐',
+      artist: n.artist || '肥嘟嘟音乐',
+      album: n.from || '肥嘟嘟音乐',
       artwork: msArtwork()
     });
   }catch(e){}

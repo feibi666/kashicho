@@ -1,6 +1,6 @@
 {
-  "name": "肥嘟嘟日语歌",
-  "short_name": "肥嘟嘟日语歌",
+  "name": "肥嘟嘟音乐",
+  "short_name": "肥嘟嘟音乐",
   "description": "本地日文歌词假名注音 + 逐句译文 + 单句循环",
   "start_url": "./",
   "scope": "./",
