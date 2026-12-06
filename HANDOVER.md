@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-05 下午 · 对应提交 `bfaf8c5` · 线上 `SHELL v34` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-06 晚 · 对应提交 `237711d` · 线上 `SHELL v36` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
