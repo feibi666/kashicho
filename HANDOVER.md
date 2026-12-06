@@ -1,4 +1,4 @@
-# 肥嘟嘟日语歌（kashicho）交接文档
+# 肥嘟嘟音乐（kashicho）交接文档
 
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
@@ -386,13 +386,13 @@ IPADIC 对歌词里的副词串、口语法切得很碎（`いつまでも` → 
 
 ---
 
-### 5.13 应用名与图标（肥嘟嘟日语歌 / `SHELL v32`）
+### 5.13 应用名与图标（肥嘟嘟音乐 / `SHELL v32`、`v36`）
 
-**显示名改了，标识符一个都不能改。** 改名前叫「歌詞帳」，现在叫「肥嘟嘟日语歌」。改名只动这些：
+**显示名改了，标识符一个都不能改。** 改名前叫「歌詞帳」，后来叫「肥嘟嘟日语歌」，现在叫 **肥嘟嘟音乐**（v36，主屏只给 5 个字的位置，6 个字被截成「肥嘟嘟日…」）。改名只动这些：
 
 | 要改 | 位置 |
 |---|---|
-| `name` / `short_name` | `manifest.json`（两个都写全名，6 个字安卓主屏放得下） |
+| `name` / `short_name` | `manifest.json`（两个都写全名；**别超过 5 个汉字**，安卓主屏按字数截断，6 个字就会露省略号） |
 | 文档标题 | `index.html` `<title>`、`proto.html` `<title>… · 原型>` |
 | 页头 | `#list h1`（副标题 `假名注音 · 逐句译文` 保留） |
 | 备份不匹配提示 | `'不是…的备份文件'` |
@@ -546,7 +546,7 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 Copy-Item proto.html index.html -Force
 ```
 
-然后补回三处：① `<title>肥嘟嘟日语歌 · 原型</title>` → `<title>肥嘟嘟日语歌</title>`；② 删 `#envbar` 那段 CSS（8 行）；③ 删 `<div id="envbar">` 并把 `renderEnv()` 换成只判断 `!env.hasDir` 的版本（照 `675b9ef` 抄）。
+然后补回三处：① `<title>肥嘟嘟音乐 · 原型</title>` → `<title>肥嘟嘟音乐</title>`；② 删 `#envbar` 那段 CSS（8 行）；③ 删 `<div id="envbar">` 并把 `renderEnv()` 换成只判断 `!env.hasDir` 的版本（照 `675b9ef` 抄）。
 
 验收：`git diff --no-index --stat proto.html index.html` 应只剩环境自检条那点差异——`edd08a0` 当次是 **4 insertions / 32 deletions**（title 1、`#envbar` CSS 块 8、`<div id="envbar">` 1、`renderEnv()` 主体 21，换上正式版注释+toast 4 行）。若数字明显变大，说明业务代码又分叉了，先查清楚再推。
 
@@ -562,7 +562,7 @@ Copy-Item index.html proto.html -Force
 
 自检条那三处会一起被抹掉，按顺序补回（内容照抄旧 `proto.html` / 本节上面）：
 
-1. `<title>肥嘟嘟日语歌</title>` → `<title>肥嘟嘟日语歌 · 原型</title>`
+1. `<title>肥嘟嘟音乐</title>` → `<title>肥嘟嘟音乐 · 原型</title>`
 2. `#toast.on{opacity:1}` 之后插回 `#envbar` CSS 块（注释 + 8 行）
 3. `</header>` 之后、`#pickDir` 之前插回 `<div id="envbar">检测中…</div>`
 4. `renderEnv()` 换成完整自检条版本（`#envCopy` / `#envDemo` / 降级提示，照 `675b9ef`）
@@ -853,3 +853,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `9282e6c` | 限帧上限 90 → **120**（只改 proto）：手机是自动刷新率，90 会白压 120Hz 屏。丢帧容差同时放宽到**半帧**，否则屏幕正好 120Hz 时帧间隔≈预算，几毫秒抖动就白丢一帧、多一次 16ms 停顿。实测 90 上限 84fps、120 上限 111–124fps（无头 143Hz 虚拟时钟） |
 | `3a1237a` | **逐句打点 → 整首平移**（只改 proto）：打点太费手且必然慢半拍（旧代码靠 `TAP_LAG=0.18` 补），而偏差通常整首一致。删掉 `#tapPanel` 与整套 tap 状态机，换成 `#shiftPanel` 四档 `±0.05/±0.1s`，偏移存 `rec.shift`，在 `recalcTimes()` 最后统一加一次（相对间隔不变，负数 clamp 0，范围 ±30s）。老 `rec.manual` 仍只读兼容。详见 §5.16 |
 | `0fc7ed3` | **正式版上线**（`SHELL v35`）：`08e6cde` / `9282e6c` / `3a1237a` 三次 proto 改动同步进 `index.html`（rAF 居中滚动 + 120 帧上限 + 整轴微调）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中。线上核对：`id="shiftPanel"` / `function shiftBy` / `>调轴<` 命中、`envbar` 与 `· 原型` 均无、`sw.js` 为 `kashicho-shell-v35`；正式版页冒烟：11 行 demo、无 `#envbar`、面板 ±0.00s → +0.1 后 `lines[0].t=0.1` → −0.1 归零且 `shift` 字段删除、零异常 |
+| `9b358d9` | **改名 肥嘟嘟日语歌 → 肥嘟嘟音乐**（`SHELL v36`）：安卓主屏标签只给约 **5 个汉字**，6 个字被截成「肥嘟嘟日…」。只改显示串（manifest `name`/`short_name`、`<title>`、`apple-mobile-web-app-title`、`#list h1`、备份不匹配提示、MediaSession 兜底三个字段），**proto 与 index 一起改**——标签来自 manifest、装到桌面的是 index，只改原型页在桌面上不会有任何变化。标识符一律未动（库名 / `BAK_APP` / 缓存前缀 / `start_url`/`scope`/`id`），老歌词和老备份照旧能读。页头实测：390 宽单行 214px、副标题可见；360/320 走窄屏规则只留标题；三档均无横向溢出。详见 §5.13 |
