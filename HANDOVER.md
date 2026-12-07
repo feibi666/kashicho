@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-06 晚 · 对应提交 `237711d` · 线上 `SHELL v36` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-07 晚 · 对应提交 `50e3168` · 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -511,6 +511,26 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 
 ---
 
+### 5.17 「调」是标记，不是移调；顺带修纯英文歌词行（2026-12-07，`SHELL v37`）
+
+**「调」按钮不做声音处理，别自作主张去接 DSP。** 用户要的是「这首我该降几度」的记号——真正的降调他在全民K歌里做，那边是原生 DSP。评估过的三条路，将来真要做时照这个走：
+
+| 方案 | 结论 |
+|---|---|
+| `preservesPitch = false` + `playbackRate` | 一行代码，但是磁带式「变速变调」，速度和音高绑死；还会和现有「`0.75×` 保音高变速」抢同一个 `playbackRate` |
+| `createMediaElementSource(au)` → `AudioWorklet`（WSOLA，窗口 2048 / 步长 512，立体声共用分析偏移） | **唯一可行的真移调**。比例 `2^(n/12)` 精确，音准不会跑；但 ±4 半音下鼓和钢琴有可闻「合成感」，音质上限低于原生播放器 —— 这是当时放弃的原因 |
+| 离线预渲染成 WAV 再喂回 `<audio>` | 4 分钟歌 ≈ 84MB PCM + 42MB WAV，中端安卓有 OOM 风险，且每次切调要重算几秒 |
+
+真接的话只有三处会翻车，且都只能真机验：锁屏媒体卡片还在不在、后台会不会被 suspend、40–80ms 延迟要不要用 `ctx.outputLatency` 补偿歌词高亮。
+
+**当前实现**（`fd70994`）：工具行最右一颗 `#btnKey`，点开 `#keyMenu` 九档 `-4…+4` 整数，按歌存 `key:<歌名>`（0 不落盘），按钮显示 `调` / `调+2` / `调-3`。备份包新增 `keys` 桶，导入时「本机没记过的才补」，老包没有该字段照常导入。
+
+**工具行是「刚好塞满」的**：360 宽下原样只剩约 1px 余量，多一颗按钮就被 `.tools` 的 `overflow-x` 从右边缘裁掉。所以补了 `.tools.cramp` 紧凑档（`gap:3px`、`tbtn` 27、`pill` 5/6），由 `fitTools()` 按 `scrollWidth > clientWidth` 自动挂上，宽屏不触发。**以后往这行加东西，先看它。**
+
+**纯英文歌词行**（同一提交）：`parseLyrics()` 以前只按「有没有假名」分行，没假名一律当上一句的中文译文 —— 英文段于是要么被塞成上一句下面的小字，要么（上一句已有译文时）被静默丢掉。现在三条同时成立才算英文歌词行：有 `[A-Za-z]`、无假名、**无汉字**（`Baby 不要走` 这种带汉字的译文仍留在译文位）。带时间轴的 LRC 分支共用同一个 `jpLike()` 判断。已知取舍：`日文句 + 纯英文译文` 的对照会被当成独立歌词行。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
@@ -854,3 +874,5 @@ python -m http.server 8765 --bind 127.0.0.1
 | `3a1237a` | **逐句打点 → 整首平移**（只改 proto）：打点太费手且必然慢半拍（旧代码靠 `TAP_LAG=0.18` 补），而偏差通常整首一致。删掉 `#tapPanel` 与整套 tap 状态机，换成 `#shiftPanel` 四档 `±0.05/±0.1s`，偏移存 `rec.shift`，在 `recalcTimes()` 最后统一加一次（相对间隔不变，负数 clamp 0，范围 ±30s）。老 `rec.manual` 仍只读兼容。详见 §5.16 |
 | `0fc7ed3` | **正式版上线**（`SHELL v35`）：`08e6cde` / `9282e6c` / `3a1237a` 三次 proto 改动同步进 `index.html`（rAF 居中滚动 + 120 帧上限 + 整轴微调）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar|envCopy|envDemo` 零命中。线上核对：`id="shiftPanel"` / `function shiftBy` / `>调轴<` 命中、`envbar` 与 `· 原型` 均无、`sw.js` 为 `kashicho-shell-v35`；正式版页冒烟：11 行 demo、无 `#envbar`、面板 ±0.00s → +0.1 后 `lines[0].t=0.1` → −0.1 归零且 `shift` 字段删除、零异常 |
 | `9b358d9` | **改名 肥嘟嘟日语歌 → 肥嘟嘟音乐**（`SHELL v36`）：安卓主屏标签只给约 **5 个汉字**，6 个字被截成「肥嘟嘟日…」。只改显示串（manifest `name`/`short_name`、`<title>`、`apple-mobile-web-app-title`、`#list h1`、备份不匹配提示、MediaSession 兜底三个字段），**proto 与 index 一起改**——标签来自 manifest、装到桌面的是 index，只改原型页在桌面上不会有任何变化。标识符一律未动（库名 / `BAK_APP` / 缓存前缀 / `start_url`/`scope`/`id`），老歌词和老备份照旧能读。页头实测：390 宽单行 214px、副标题可见；360/320 走窄屏规则只留标题；三档均无横向溢出。详见 §5.13 |
+| `fd70994` | **「调」标记 + 纯英文歌词行**（只改 proto）：工具行最右加 `#btnKey`（`#keyMenu` 九档 `-4…+4`，按歌存 `key:<名>`，备份新增 `keys` 桶）；`.tools.cramp` + `fitTools()` 防窄屏裁掉最右按钮。`parseLyrics()` 不再把纯英文行当成上一句译文（判据：有 A-Z、无假名、无汉字），LRC 分支共用 `jpLike()`。**不移调**，理由与将来若要接 DSP 的三条路见 §5.17 |
+| `50e3168` | **正式版上线**（`SHELL v37`）：`fd70994` 同步进 `index.html`。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上核对 `id="btnKey"` / `function isLatinLine` / `function fitTools` / `id="keyMenu"` 均命中、`<title>肥嘟嘟音乐</title>`、`sw.js` 为 `kashicho-shell-v37`，`index.html` 与 `sw.js` 的 MD5 与本地逐字节一致 |
