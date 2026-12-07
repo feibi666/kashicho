@@ -108,6 +108,15 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .modemenu{position:absolute;bottom:calc(var(--safe-b) + 44px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
 .modemenu button{display:block;width:100%;text-align:left;font-size:12px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
 .modemenu button.on{color:var(--accent);background:var(--accent-soft)}
+/* 调：9 个半音档横排，右端对齐「循环」那颗按钮 */
+.keymenu{position:absolute;bottom:calc(var(--safe-b) + 44px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
+.keymenu button{width:30px;height:28px;font-size:12px;line-height:1;border-radius:6px;color:var(--fg);font-variant-numeric:tabular-nums}
+.keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+/* 工具行本来就是「刚好塞满」的：360 宽的老机型上原样只剩 1px 余量，多一颗按钮就会被右边缘切掉。
+   所以加一档紧凑模式，由 fitTools() 按实测宽度自动挂上（宽屏上不会触发，视觉不变） */
+.tools.cramp{gap:3px;padding-left:9px;padding-right:9px}
+.tools.cramp .tbtn{width:27px}
+.tools.cramp .pill{padding:5px 6px}
 
 .seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -362,6 +371,7 @@ input[type=text]::placeholder{color:var(--faint)}
       <button class="pill" id="btnLoop">单句</button>
       <button class="pill" id="btnTiming">调轴</button>
       <button class="pill" id="btnMode">循环<span class="car">▾</span></button>
+      <button class="pill" id="btnKey">调</button>
     </div>
   </div>
 
@@ -370,6 +380,8 @@ input[type=text]::placeholder{color:var(--faint)}
     <button data-m="one">单曲循环</button>
     <button data-m="shuffle">随机播放</button>
   </div>
+
+  <div class="keymenu hidden" id="keyMenu"></div>
 
   <button class="fab hidden" id="fab">回到当前句</button>
 </div>
@@ -1503,6 +1515,17 @@ function norm(s){
     .replace(/[「」『』【】\[\]（）()、。・,.\-_—…:：!?！？'"”“]/g, '');
 }
 
+/* 纯拉丁字母的一行 = 英文歌词，自成一个歌词行。
+   以前这里只看「有没有假名」，没有假名就一律当成上一句的中文译文 ——
+   于是英文段要么被塞进上一句的小字里，要么（上一句已经有译文时）被静默丢掉。
+   判据要三条同时成立：有 A-Z、没有假名、没有汉字（带汉字的译文如「Baby 不要走」不会被误判）。 */
+const HAS_LATIN = /[A-Za-z]/;
+const HAS_HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005]/;
+function isLatinLine(s){
+  const t = String(s || '');
+  return HAS_LATIN.test(t) && !KANA.test(t) && !HAS_HAN.test(t);
+}
+
 function parseLyrics(raw, meta){
   const tn = meta && meta.title ? norm(meta.title) : '';
   const an = meta && meta.artist ? norm(meta.artist) : '';
@@ -1525,13 +1548,15 @@ function parseLyrics(raw, meta){
     }
     flat.sort((a,b) => a.t - b.t);
     let last = null;
+    const jpLike = txt => KANA.test(txt) || isLatinLine(txt);
     for(const f of flat){
       if(last && Math.abs(f.t - last.t) < 0.03){
         const e = out[out.length-1];
-        if(KANA.test(f.text)){ if(!e.jp || !KANA.test(e.jp)) e.jp = f.text; }
+        if(jpLike(f.text)){ if(!e.jp || !jpLike(e.jp)) e.jp = f.text; }
         else if(!e.zh) e.zh = f.text;
       } else {
-        const e = { t: f.t, jp: KANA.test(f.text) ? f.text : '', zh: KANA.test(f.text) ? '' : f.text };
+        const isJp = jpLike(f.text);
+        const e = { t: f.t, jp: isJp ? f.text : '', zh: isJp ? '' : f.text };
         out.push(e); last = f;
       }
     }
@@ -1541,7 +1566,7 @@ function parseLyrics(raw, meta){
     let s = r.text;
     if(!s || META.test(s)) continue;
     if(/^[\s\-—_=*~]+$/.test(s)) continue;
-    if(KANA.test(s)){
+    if(KANA.test(s) || isLatinLine(s)){
       out.push({ t: null, jp: s, zh: '' });
     } else if(out.length && !out[out.length-1].zh){
       out[out.length-1].zh = s;
@@ -1645,6 +1670,10 @@ let curIdx = -1;
 let loopOn = false;
 let loopIdx = -1;
 let rate = 1;
+/* 「调」：这首歌要比原调升/降几个半音（-4..+4，整数）。按歌存，默认 0 = 原调。
+   只做记录与显示，不改声音：真移调要走 Web Audio + WSOLA，浏览器里做出来音质不如原生播放器，
+   所以练唱时的实际降调在全民K歌里调，这里留一个「这首该降几度」的记号。 */
+let keyShift = 0;
 /* 播放模式：list 列表循环 / one 单曲循环 / shuffle 随机播放 */
 let mode = 'list';
 let queue = [];
@@ -2012,6 +2041,8 @@ async function openSong(i, opts){
   /* 只有恢复上次那首才取位置；其余入口直接 0 */
   pendingPos = auto ? ((await DB.get('pos:' + s.name)) || 0) : 0;
   cur.rec = (await DB.get('lyr:' + s.name)) || null;
+  keyShift = (await DB.get('key:' + s.name)) || 0;
+  paintKey();
 
   cur.url = URL.createObjectURL(file);
   au.src = cur.url;
@@ -2601,7 +2632,62 @@ $('#modeMenu').onclick = e => {
   const b = e.target.closest('button[data-m]');
   if(b) setMode(b.getAttribute('data-m'));
 };
-document.addEventListener('click', () => $('#modeMenu').classList.add('hidden'));
+document.addEventListener('click', () => {
+  $('#modeMenu').classList.add('hidden');
+  $('#keyMenu').classList.add('hidden');
+});
+
+/* ================= 调（半音档位） ================= */
+function paintKey(){
+  const b = $('#btnKey');
+  if(!b) return;
+  b.textContent = keyShift === 0 ? '调' : '调' + (keyShift > 0 ? '+' + keyShift : keyShift);
+  b.classList.toggle('act', keyShift !== 0);
+  const box = $('#keyMenu');
+  if(box) box.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.k === keyShift));
+  fitTools();
+}
+
+/* 工具行放不下就切紧凑档：宁可变窄一点，也别让最右边那颗被 overflow 裁掉 */
+function fitTools(){
+  const t = document.querySelector('.tools');
+  if(!t) return;
+  t.classList.remove('cramp');
+  if(t.scrollWidth > t.clientWidth + 1) t.classList.add('cramp');
+}
+window.addEventListener('resize', fitTools);
+/* 字体晚于首屏到位时会差一两个像素，等字体稳定再量一次 */
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTools).catch(() => {});
+
+/* 9 个档位一次性建好：-4..+4，0 就是原调 */
+(function buildKeyMenu(){
+  const box = $('#keyMenu');
+  if(!box || box.dataset.built) return;
+  box.dataset.built = '1';
+  for(let k = -4; k <= 4; k++){
+    const b = document.createElement('button');
+    b.dataset.k = String(k);
+    b.textContent = k > 0 ? '+' + k : String(k);
+    box.appendChild(b);
+  }
+})();
+
+$('#btnKey').onclick = e => {
+  e.stopPropagation();
+  $('#modeMenu').classList.add('hidden');
+  $('#keyMenu').classList.toggle('hidden');
+};
+$('#keyMenu').onclick = e => {
+  const b = e.target.closest('button[data-k]');
+  if(!b) return;
+  keyShift = +b.dataset.k;
+  paintKey();
+  $('#keyMenu').classList.add('hidden');
+  if(cur && cur.name) DB.set('key:' + cur.name, keyShift).catch(() => {});
+  if(keyShift === 0) toast('原调');
+  else toast((keyShift > 0 ? '升 ' : '降 ') + Math.abs(keyShift) + ' 个半音');
+};
+paintKey();
 
 /* 从头再来（单曲循环、重播都走这里）。
    只把 currentTime 拉回 0 是不够的：歌词高亮是靠 rAF 里的 syncCur 按时间反推的，
@@ -2826,10 +2912,11 @@ const BAK_APP = 'kashicho';
 /* 把本机数据打成一份可序列化的包；导出用它，测试也用它 */
 async function buildBackup(){
   const keys = (await DB.keys()).filter(k => typeof k === 'string');
-  const out = { app: BAK_APP, ver: 2, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, prefs: {}, learned: {}, stats: {}, meta: {}, covers: {} };
+  const out = { app: BAK_APP, ver: 2, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, keys: {}, prefs: {}, learned: {}, stats: {}, meta: {}, covers: {} };
   for(const k of keys){
     if(k.indexOf('lyr:') === 0) out.lyrics[k.slice(4)] = await DB.get(k);
     else if(k.indexOf('pos:') === 0) out.pos[k.slice(4)] = await DB.get(k);
+    else if(k.indexOf('key:') === 0) out.keys[k.slice(4)] = await DB.get(k);
     else if(k === 'gloss') out.gloss = (await DB.get(k)) || {};
     /* 本歌释义躺在 lyr: 记录里，跟着整条走，不用单独处理 */
     else if(k === 'learned') out.learned = (await DB.get(k)) || {};
@@ -2955,6 +3042,13 @@ async function doImport(overwrite){
     let nm = 0;
     for(const k of Object.keys(M)){ if(!NAMES[k]){ NAMES[k] = M[k]; nm++; } }
     if(nm) await DB.set('meta', NAMES).catch(()=>{});
+    /* 调：本机没记过的才补。0 不写，省得给每首塞一条空记录 */
+    const KS = j.keys || {};
+    for(const k of Object.keys(KS)){
+      const v = +KS[k] || 0;
+      if(!v) continue;
+      if(!(await DB.get('key:' + k).catch(() => 0))) await DB.set('key:' + k, v).catch(()=>{});
+    }
     mask(false);
     if(songs.length) renderList();
     if(cur) paintName();
@@ -3702,6 +3796,7 @@ async function runDemo(){
     ['立ち尽くした　夕暮れの駅で','在黄昏的车站　伫立不动']
   ];
   cur = { name: 'demo.mp3', rec: null, url: '' };
+  keyShift = 0; paintKey();
   $('#pTitle').innerHTML = '<span class="nm">夜明けの歌</span>';
   /* 只为在预览里看清「总3h12m」和已学会徽章的排版，不落盘 */
   STATS['demo.mp3'] = 3 * 3600 + 12 * 60;
@@ -3710,6 +3805,7 @@ async function runDemo(){
   $('#pTime').textContent = '0:42 / 4:05';
   $('#list').classList.add('hidden');
   $('#player').classList.remove('hidden');
+  fitTools();
   /* 演示数据自带 9 秒一行的假时间轴：预览里没有音频，均分算不出间隔 */
   cur.rec = { hasTs: true, manual: {}, entries: demo.map((d, i) => ({ t: i * 9, jp: d[0], zh: d[1] })) };
 
