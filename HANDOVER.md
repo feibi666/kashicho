@@ -620,7 +620,7 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 5.19/5.20 把徽章改成「紧跟歌名」，实测在真机上反而更难扫读，四条都是视觉微调：
 
 - **徽章回右对齐。** `.song .ti .tt` / `.qrow .qi .tt` 从 `flex:0 1 auto` 改成 `flex:1 1 auto`：歌名吃满剩余宽度、自己缩到 `…`，徽章（`flex:none`）因此被顶到行尾、上下永远同一列。**别再改回「紧跟歌名」**，位置会随歌名长短乱跳。
-- **关态去掉删除线。** `.tbtn.off` 从 `text-decoration:line-through` 改成灰框灰底（`border-color:#DAD5C7; background:#F0EDE5`）。`.tbtn` 的基础边框一直是 `1px solid transparent`，所以开关两态盒子尺寸完全一样，切换不抖。用 `--surf`/`--line` 实测太淡（几乎看不见框），故写死深一点点。
+- **关态去掉删除线。** `.tbtn.off` 从 `text-decoration:line-through` 改成浅灰框灰底（`border-color:#DDD8CB; background:#F5F3ED; color:#8A857E`）。`.tbtn` 的基础边框一直是 `1px solid transparent`，所以开关两态盒子尺寸完全一样，切换不抖。**关态的字色要比旁边「贴词/取轴」的 `--muted`(#7C7870) 再浅一档**，否则看起来只是普通按钮；底色用 `--surf`/`--line` 实测太淡（几乎看不见框），故写死一档。
 - **「全注」开关不再弹 toast**，状态只看按钮本身；`pinCur()` 仍保留（藏 rt 后行高会动一点）。
 - **选段内当前句**：`#DAE7F3` → `#DEEDEC`（偏暖的浅青蓝，亮度贴近暖色带、色相往黄侧偏），真机上一眼能分出「在区间内 + 当前句」；左端暖条 `#D8C9A6` → `#C8A24B`（更醒目，宽度仍 3px、不断口）。四种候选（`#DCEBEC/#E3ECEC/#E6EDE7/#E2EBE9`）做过对照页截图，选了青蓝这档——纯绿的会像「禁用/成功」，纯蓝又回到分不清。
 
@@ -974,4 +974,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `f147a32` | **五条使用反馈**（只改 proto，未发版）：歌单时长挪到行尾与两个徽章同排；歌词上下各留半屏让首末句也居中，切译文关过渡并瞬时回中（`progTop` 兜晚到的 scroll 事件）；`rubyHtml()` 收口「全假名不注音 / 读音与原文相同不注音」；手动注音保留任意标注（`cleanNote` + `force`）；新增 `#btnRuby` 一键隐藏全曲 rt。详见 §5.18 |
 | `03f8652` | **歌单行返工 + 工具行拆两行 + A-B 选段**（只改 proto，未发版）：徽章改为「✓会 / 词」紧跟歌名同一行（`.tt` `flex:0 1 auto`），长歌名不再被挤没，时长回副标题行；点行首三角自动恢复 `follow` 并滚到正中；`.tools` 拆两行（上排 `全注 译 音 词 轴`、下排 `1× 单句 选段 调轴 模式 调`），`fitTools()` 逐行判 `.cramp`，两个浮层菜单 `bottom` 抬到 `+76`；模式按钮显示全称；新增 `#btnAb` 选段循环（`abA/abB`，tick/timeupdate/ended 三处兜，与单句互斥、不落盘）。详见 §5.19 |
 | `f6c392b` | **播放列表行返工 + 全注/全译统一 + 撤读音例外 + 三处改名 + 选段叠色**（只改 proto，未发版）：`renderQueue()` 是独立模板，此前徽章是 `.qt` 兄弟、垂直居中在歌名与歌手之间且文案只有 `✓`，改成 `[歌名][✓会][词]`；`paintTr()` 与 `paintRuby()` 共用一套状态（开 `.act` / 关 `.off` 划一道但不淡显），四个两字按钮统一 `.tbtn.wide` + 12px；删 `#btnDic`「音」及其面板（`applyDict`/`rec.dict` 保留）；词→贴词、轴→取轴、调→音调；`.line.ab.cur` 改 `#DAE7F3` + 暖条不断。详见 §5.20 |
-| `b6a6270` | **徽章回右对齐 + 关态灰框 + 全注静默 + 选段混色再调**（只改 proto，未发版）：`.ti .tt` / `.qi .tt` 从 `flex:0 1 auto` 回 `flex:1 1 auto`，徽章（`flex:none`）钉回行尾同一列，长歌名照旧缩到 `…`；`.tbtn.off` 去掉删除线，改 1px 灰框灰底（盒子尺寸与 `.act` 完全一致）；`#btnRuby` 的 toast 撤掉；`.line.ab.cur` `#DAE7F3` → `#DEEDEC`（偏暖浅青蓝），`.line.ab::after` 暖条 `#D8C9A6` → `#C8A24B` 更醒目。详见 §5.21 |
+| `b6a6270` | **徽章回右对齐 + 关态灰框 + 全注静默 + 选段混色再调**（只改 proto，未发版）：`.ti .tt` / `.qi .tt` 从 `flex:0 1 auto` 回 `flex:1 1 auto`，徽章（`flex:none`）钉回行尾同一列，长歌名照旧缩到 `…`；`.tbtn.off` 去掉删除线，改 1px 灰框灰底 + 比 `--muted` 浅一档的灰字（`#8A857E/#DDD8CB/#F5F3ED`，盒子尺寸与 `.act` 完全一致）；`#btnRuby` 的 toast 撤掉；`.line.ab.cur` `#DAE7F3` → `#DEEDEC`（偏暖浅青蓝），`.line.ab::after` 暖条 `#D8C9A6` → `#C8A24B` 更醒目。详见 §5.21 |
