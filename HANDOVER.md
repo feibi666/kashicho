@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-07 晚 · 对应提交 `50e3168` · 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-09 晚 · 对应提交 `f147a32`（仅 `proto.html`，未发版）· 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -531,6 +531,31 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 
 ---
 
+### 5.18 五处使用反馈：歌单行、居中基准、全假名不再注音、任意标注、注音总开关（2026-12-09）
+
+用户一次提了 6 条，前 5 条已改在 `proto.html`（未发版），第 6 条（多行选段循环）只出了方案，**还没实现**，见文末。
+
+**① 歌单累计时长挪到行尾。** 原来 `总3h12m` 跟在歌手后面，读起来像歌手名的一部分，副标题行也太挤。现在 `.song` 的子元素是 `[序号][歌名/歌手][.tail]`，`.tail` 里按 `时长 → ✓已学会 → 词` 排一行，`gap:6px`（比 `.song` 的 12px 小，否则窄屏歌名被挤没）。390 / 320 两档实测都在一行内，无溢出。播放队列（`.qrow`）没动。
+
+**② 高亮行永远停在同一个高度。** 两件事：
+- `paintPad()` 把 `#lyrics` 的上下 padding 写成「可视高度的一半」，于是**第一句、最后一句也能滚到正中**。以前被 `scrollTop` 的 0 / 最大值卡住，歌头歌尾贴边，看着就是「位置不固定」。转屏、`#shiftPanel` 开合都要 `padH = -1` 重量一次。
+- 切译文（`译`）和点单行展开时行高会变，当前句跟着漂。`applyAllTr()` 现在先挂 `#lyrics.notrans`（`transition:none`）让高度一步到位，再 `pinCur()` → `centerCur(true)` 瞬时把当前句钉回原位；`onLineTap` 只在展开的是当前句或它上面那句时才钉。
+- 瞬时对齐会写 `scrollTop`，必然派发 scroll 事件。除了 `progScrolling` 那 150→260ms 的护栏，另加了 `progTop`：事件晚到（慢机型）时位置对得上就认下，不再把跟随误关。**这条别删**——以前「切两下译文高亮就不回正了」就是这类误判。
+
+实测（无头 Edge，710px 歌词区）：当前句顶端 `308 / 308 / 308 / 308 / 308`，分别对应「居中后 / 切全译后 / 关注音后 / 第一句 / 最后一句」，一次都没漂。
+
+**③ 全假名的词不再注音。** `かけがえのない` 这种被注了一遍原文，根因是 `rubyWithGloss()`（有释义那条路）和 `rubyWrap()` 没有「必须有汉字」的检查，而 `rubyFor()` 只有部分分支挡了。现在**底线收在 `rubyHtml()` 里**（唯一的 ruby 出口）：`rt === surf` 直接不注；`!KANJI.test(surf)` 且不是手动标的也不注。
+
+**④ 手动注音可以写任意标注。** `cleanKana()` → `cleanNote()`：片假名照旧转平假名、控制字符丢掉，其余**原样保留**（空格、`/`、`～`、`・`、括号都行），只去首尾空白。传 `force=true` 进 `rubyWrap/rubyHtml/rubyWithGloss` 就能挂在全假名的词上——这是「记连读、断拍」的唯一入口，也是 ③ 里唯一允许绕过的情形。用例（真函数跑过）：`かけがえのない`+`か～けがえ` → `<ruby>…<rt>か～けがえ</rt></ruby>`；`大人`+`おと/な` → 整词一个 ruby。
+
+**⑤ 全曲注音一键开关。** `#btnRuby`（`あ`）挂在**进度条那行右端**——工具行已经塞满，塞进去必然横向滚动把「调」挤出屏幕。关掉只是给 `<body>` 加 `.noruby`，CSS `body.noruby .line rt{display:none}`：不重新分词、行距/正文/释义一律不动，纯粹「看不见假名」，用来验证能不能无注音唱下来。状态存 `noRuby`，下次打开接着上次。
+
+**⑥ 多行选段循环（未实现，方案已定）**：单句循环的 `loopOn/loopIdx` 扩成 `abA/abB`，终点 `lines[abB+1].t`（B 是末句用 `au.duration`）；入口用「单句」长按进选区，点两下选两端，按钮显示 `A-B`；区间临时、不落盘。细节待用户拍板。
+
+**无头验证的坑**：`?demo-noengine` 在 `--headless=new` 下 IIFE 会卡在 IndexedDB 的 await 上，`runDemo()` 根本不跑；且 rAF 不推进，`startCenterAnim` 会停在 `animId≠0` 且 `scrollTop=0`。要量布局得另写外层页 `iframe` + `w.eval('runDemo()')` + `centerCur(true)` 强制瞬时，并**在沙箱外**跑 Edge（沙箱内静默无输出）。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
@@ -876,3 +901,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `9b358d9` | **改名 肥嘟嘟日语歌 → 肥嘟嘟音乐**（`SHELL v36`）：安卓主屏标签只给约 **5 个汉字**，6 个字被截成「肥嘟嘟日…」。只改显示串（manifest `name`/`short_name`、`<title>`、`apple-mobile-web-app-title`、`#list h1`、备份不匹配提示、MediaSession 兜底三个字段），**proto 与 index 一起改**——标签来自 manifest、装到桌面的是 index，只改原型页在桌面上不会有任何变化。标识符一律未动（库名 / `BAK_APP` / 缓存前缀 / `start_url`/`scope`/`id`），老歌词和老备份照旧能读。页头实测：390 宽单行 214px、副标题可见；360/320 走窄屏规则只留标题；三档均无横向溢出。详见 §5.13 |
 | `fd70994` | **「调」标记 + 纯英文歌词行**（只改 proto）：工具行最右加 `#btnKey`（`#keyMenu` 九档 `-4…+4`，按歌存 `key:<名>`，备份新增 `keys` 桶）；`.tools.cramp` + `fitTools()` 防窄屏裁掉最右按钮。`parseLyrics()` 不再把纯英文行当成上一句译文（判据：有 A-Z、无假名、无汉字），LRC 分支共用 `jpLike()`。**不移调**，理由与将来若要接 DSP 的三条路见 §5.17 |
 | `50e3168` | **正式版上线**（`SHELL v37`）：`fd70994` 同步进 `index.html`。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上核对 `id="btnKey"` / `function isLatinLine` / `function fitTools` / `id="keyMenu"` 均命中、`<title>肥嘟嘟音乐</title>`、`sw.js` 为 `kashicho-shell-v37`，`index.html` 与 `sw.js` 的 MD5 与本地逐字节一致 |
+| `f147a32` | **五条使用反馈**（只改 proto，未发版）：歌单时长挪到行尾与两个徽章同排；歌词上下各留半屏让首末句也居中，切译文关过渡并瞬时回中（`progTop` 兜晚到的 scroll 事件）；`rubyHtml()` 收口「全假名不注音 / 读音与原文相同不注音」；手动注音保留任意标注（`cleanNote` + `force`）；新增 `#btnRuby` 一键隐藏全曲 rt。详见 §5.18 |
