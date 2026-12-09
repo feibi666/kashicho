@@ -47,6 +47,11 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
 .song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 行尾一组：累计时长 +「已学会」+「词」。累计时长原来跟在歌手后面，
+   读起来像歌手名的一部分，副标题行也太挤，挪过来跟两个徽章排一行。
+   单独一层容器就是为了间距小一点（6px），别用 .song 那个 12px 把歌名挤没了 */
+.song .tail{flex:none;display:flex;align-items:center;gap:6px}
+.song .tail .ms{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .song .badge{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
 /* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
 .song .badge.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
@@ -119,7 +124,13 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .tools.cramp .pill{padding:5px 6px}
 
 .seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
+/* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
+.seekwrap input[type=range]{flex:1 1 auto;min-width:0}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 注音开关：工具行已经塞满（再加一颗就会把「调」挤出屏幕），所以挂在进度条这一行的右端。
+   开=accent 色的「あ」，关=灰底加一道删除线，一眼能看出现在是哪种 */
+.qbtn.off{color:var(--faint);text-decoration:line-through;background:var(--surf)}
+#btnRuby{font-size:12px;line-height:1.25;padding:2px 7px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
@@ -134,6 +145,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
 #shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:7px 0}
 
+/* 上下留白由 paintPad() 写成「可视高度的一半」：第一句、最后一句都能滚到正中，
+   高亮才永远是同一个高度。CSS 这里只是没算出来之前的兜底值 */
 .lyrics{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 8px) 0 20px}
 .line{display:flex;gap:4px;padding:9px 14px 9px 12px;position:relative}
 /* 行首播放键常驻可点，点了从这句播 */
@@ -149,6 +162,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .line .tr{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
 .line .trc{overflow:hidden}
 .line.open .tr{grid-template-rows:1fr}
+/* 展开/收起全部译文那一下不要过渡：行高一边变、视口一边补救，看起来就是「高亮跑掉了」。
+   开关时挂上 .notrans 让高度瞬间到位，同一次操作里把当前句钉回原位 */
+#lyrics.notrans .line .tr{transition:none}
+/* 全曲注音开关：只藏 ruby 的 rt，正文和被注音的行距都不动，切来切去不跳版 */
+body.noruby .line rt{display:none}
 .line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
 .line.cur{background:var(--accent-soft)}
 .line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
@@ -357,7 +375,7 @@ input[type=text]::placeholder{color:var(--faint)}
       <div class="tt" id="pTitle">—</div>
       <div class="st" id="pTime">0:00 / 0:00</div>
     </div>
-    <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn hidden" id="qBtn">0/0</button></div>
+    <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn" id="btnRuby" aria-label="全曲注音开关" aria-pressed="true">あ</button><button class="qbtn hidden" id="qBtn">0/0</button></div>
     <div class="ctrl">
       <button class="back" id="back" aria-label="返回歌单">‹</button>
       <button class="cover" id="pCover" aria-label="封面，点一下换">
@@ -429,7 +447,7 @@ input[type=text]::placeholder{color:var(--faint)}
         <span class="rda" id="rdAuto"></span>
       </div>
       <div class="rdline">
-        <input id="rdInput" type="text" maxlength="24" placeholder="假名，如：さく">
+        <input id="rdInput" type="text" maxlength="24" placeholder="假名或任意标注，如 さく / か～け / そ ら">
         <button id="rdSave">存</button>
         <button id="rdDel">删</button>
       </div>
@@ -806,7 +824,12 @@ function wholeRuby(pre, s, rt, suf){
    立ち尽くす(たちつくす) → 立[た]ち尽[つ]くす、売り場(うりば) → 売[う]り場[ば]。
    做法：先剥首尾送假名，再把剩下的「汉字/假名」交替段用假名当锚点切读音。
    对不齐就退回整词一个 ruby —— 宁可标得糙，也不能把音标到别的字头上。 */
-function rubyHtml(surf, rt){
+function rubyHtml(surf, rt, force){
+  /* 底线一：读音跟原文一模一样，标了等于没标（手动标过的也一样，直接当没注） */
+  if(!rt || rt === surf) return esc(surf);
+  /* 底线二：整词没有汉字就没有可注音的字。以前只有部分调用点挡了这一条，
+     挂了释义或手动注音的那条路会漏过去，于是「かけがえのない」被注了一遍原文 */
+  if(!force && !KANJI.test(surf)) return esc(surf);
   let s = surf, pre = '', suf = '';
   const mTail = s.match(/[\u3040-\u309F]+$/);
   if(mTail){
@@ -857,12 +880,14 @@ function rubyHtml(surf, rt){
   return esc(pre) + html + esc(suf);
 }
 
-/* 把读音按送假名规则拆到汉字上：咲く→咲[さ]く、大人→大人[おとな] */
-function rubyWrap(surf, reading){
-  if(!reading || reading === '*' || !KANJI.test(surf)) return esc(surf);
+/* 把读音按送假名规则拆到汉字上：咲く→咲[さ]く、大人→大人[おとな]
+   force：这条读音是用户手标上去的，允许挂在全假名的词上（记连读、标节奏都靠它） */
+function rubyWrap(surf, reading, force){
+  if(!reading || reading === '*') return esc(surf);
+  if(!force && !KANJI.test(surf)) return esc(surf);
   const rt = kata2hira(reading);
   if(!rt || rt === surf) return esc(surf);
-  return rubyHtml(surf, rt);
+  return rubyHtml(surf, rt, force);
 }
 
 /* ================= 生词释义 / 人工注音 ================= */
@@ -984,10 +1009,12 @@ async function retireLegacyRead(){
 /* 有释义的词：注音只标汉字（走 rubyHtml），但释义是整词一个意思，
    所以 .hg 必须包住**整个词**（含假名），由它画虚线下划线、在下方居中放释义。
    别把 .hg 缩到汉字上——立ち尽くす 的「伫立不动」是整个词的，不是「立」「尽」的 */
-function rubyWithGloss(surf, reading, gloss){
+function rubyWithGloss(surf, reading, gloss, force){
   let rd = (!reading || reading === '*') ? '' : kata2hira(reading);
   if(rd === surf) rd = '';
-  const inner = rd ? rubyHtml(surf, rd) : esc(surf);
+  /* 全假名的词不注音：以前这条路没挡，标过释义的「かけがえのない」就被注了一遍原文 */
+  if(!force && !KANJI.test(surf)) rd = '';
+  const inner = rd ? rubyHtml(surf, rd, force) : esc(surf);
   return '<span class="hg" data-g="' + esc(gloss) + '">' + inner + '</span>';
 }
 
@@ -995,9 +1022,11 @@ function rubyFor(tk){
   const surf = tk.surface_form;
   const g = glossOf(tk);
   const man = readOf(surf);
-  if(g) return rubyWithGloss(surf, man || tk.reading || tk.pronunciation, g);
+  if(g) return rubyWithGloss(surf, man || tk.reading || tk.pronunciation, g, !!man);
+  /* 手标过的读音优先，而且允许标在全假名的词上（自动读音才受「必须有汉字」约束） */
+  if(man) return rubyWrap(surf, man, true);
   if(!KANJI.test(surf)) return esc(surf);
-  return rubyWrap(surf, man || tk.reading || tk.pronunciation);
+  return rubyWrap(surf, tk.reading || tk.pronunciation);
 }
 
 /* 逐词元渲染。命中释义的那个词元要把活用尾巴并进来一起包，所以这里不能用 for...of 简单遍历 */
@@ -1019,7 +1048,8 @@ async function annotatePlain(text){
        少了这个判断，凡助動詞都被吞，「ぴったりだ」「静かです」这种都被划成一整块 */
     const inflected = tk.surface_form !== lemmaOf(tk);
     let surf = tk.surface_form;
-    let rd = readOf(tk.surface_form) || tk.reading || tk.pronunciation || '';
+    const man = readOf(tk.surface_form);
+    let rd = man || tk.reading || tk.pronunciation || '';
     let j = i;
     while(inflected && j + 1 < tks.length && j - i < 2 && isTail(tks[j + 1])){
       j++;
@@ -1031,7 +1061,7 @@ async function annotatePlain(text){
         rd = (rd && rd !== '*') ? (rd + r2) : r2;
       }
     }
-    out += rubyWithGloss(surf, rd, g);
+    out += rubyWithGloss(surf, rd, g, !!man);
     i = j;
   }
   return out;
@@ -1057,8 +1087,9 @@ async function annotate(text, idx){
     /* 歌词里写字音的行也要认两层释义，否则这些词「本歌标了却不显示」 */
     const gg = glossOf({ surface_form: m[1], basic_form: m[1] });
     /* 人工注音优先于歌词里作者自己写的读音，否则「改了这句却不变」 */
-    const rd = readOf(m[1]) || m[2];
-    out += gg ? rubyWithGloss(m[1], rd, gg) : rubyWrap(m[1], rd);
+    const man = readOf(m[1]);
+    const rd = man || m[2];
+    out += gg ? rubyWithGloss(m[1], rd, gg, !!man) : rubyWrap(m[1], rd, !!man);
     last = m.index + m[0].length;
   }
   if(!last) return await annotatePlain(text);
@@ -1202,10 +1233,11 @@ async function renderSegLine(segs, jp){
   for(const s of segs){
     const info = await infoOfSeg(s);
     const g = glossOf({ surface_form: s, basic_form: info.lemma });
-    const rd = readOf(s) || amap[s] || info.r;
-    if(g) out += rubyWithGloss(s, rd, g);
-    else if(!KANJI.test(s)) out += esc(s);
-    else out += rubyWrap(s, rd);
+    const man = readOf(s);
+    const rd = man || amap[s] || info.r;
+    if(g) out += rubyWithGloss(s, rd, g, !!man);
+    else if(!man && !KANJI.test(s)) out += esc(s);
+    else out += rubyWrap(s, rd, !!man);
   }
   return out;
 }
@@ -1975,14 +2007,13 @@ function renderList(){
     const el = document.createElement('div');
     el.className = 'song';
     const ms = statText(STATS[s.name]);
-    /* 副标题行左边歌手、右边累计时长；行尾两个徽章：已学会（绿）、词（蓝）。
-       徽章都 flex:none，歌名那一栏自己省略，窄屏也不会把徽章挤掉 */
+    /* 副标题行只放歌手；累计时长和两个徽章一起排在行尾（见上面 .song .tail） */
     el.innerHTML = '<div class="n">' + (i + 1) + '</div>' +
       '<div class="t"><div class="ti">' + esc(p.title) + '</div>' +
-      '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
-      (ms ? '<span class="ms">' + ms + '</span>' : '') + '</div></div>' +
+      '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span></div></div>' +
+      '<div class="tail">' + (ms ? '<span class="ms">' + ms + '</span>' : '') +
       '<div class="badge lr' + (isLearned(s.name) ? '' : ' hidden') + '">✓ 已学会</div>' +
-      '<div class="badge bd hidden">词</div>';
+      '<div class="badge bd hidden">词</div></div>';
     el.onclick = () => openSong(i);
     /* 点徽章只切换标记，不打开这首歌 */
     const lb = el.querySelector('.lr');
@@ -2154,6 +2185,7 @@ async function buildLines(){
 
 function renderLyrics(){
   const box = $('#lyrics');
+  paintPad();                  /* 上下留白先按当前可视高度量好，第一句才能一进来就居中 */
   box.innerHTML = '';
   if(!lines.length) return;
   const frag = document.createDocumentFragment();
@@ -2177,16 +2209,36 @@ function renderLyrics(){
   box.appendChild(frag);
 }
 
-/* 全部译文开关：一次性给所有行加/去 .open，之后单句点击照常覆盖 */
+/* 全部译文开关：一次性给所有行加/去 .open，之后单句点击照常覆盖
+   展开/收起会改变每一行的高度，当前句跟着往上/往下漂 —— 所以这里同时做两件事：
+   ①挂 .notrans 把过渡关掉，高度一步到位；②同一次操作里把当前句钉回原高度。
+   不然就是「高亮先滑走、再滑回来」，像是自己乱跳 */
 let allTr = false;
 function applyAllTr(on){
   allTr = !!on;
+  const box = $('#lyrics');
+  if(box) box.classList.add('notrans');
   document.querySelectorAll('#lyrics .line').forEach(el => el.classList.toggle('open', allTr));
+  pinCur();
+  /* 两帧之后再恢复过渡：一帧不够，样式还没重算完就放开会被浏览器合并成一次过渡 */
+  requestAnimationFrame(() => requestAnimationFrame(() => { if(box) box.classList.remove('notrans'); }));
   const b = $('#btnTr');
   if(b) b.classList.toggle('act', allTr);
 }
 function onLineTap(i, el){
   el.classList.toggle('open');
+  /* 展开的是当前句或它上面的句子时，当前句会被顶走；下面的句子不影响，别乱动视口 */
+  if(i <= curIdx) pinCur();
+}
+
+/* 全曲注音的开关状态：只改显示，存储里的注音一个字都不动 */
+let noRuby = false;
+function paintRuby(){
+  document.body.classList.toggle('noruby', noRuby);
+  const b = $('#btnRuby');
+  if(!b) return;
+  b.classList.toggle('off', noRuby);
+  b.setAttribute('aria-pressed', noRuby ? 'false' : 'true');
 }
 
 /* 点行首三角：从这句播 */
@@ -2263,6 +2315,10 @@ function syncCur(force){
    长距离动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
    follow 直接关掉，于是高亮一路往下走却不再回正。 */
 let follow = true, centerTimer = 0, progScrolling = false, progTimer = 0;
+/* 程序最后一次把 scrollTop 写成了多少。scroll 事件是异步派发的，慢机型上可能
+   晚于 progTimer 才到，那时 progScrolling 已经放开，就会被当成「用户滑动」把跟随关掉
+   （表现是：切一下译文，高亮就再也不回正了）。有了这个数，位置对得上就认下 */
+let progTop = -1;
 
 function endProgScroll(){
   /* 动画还在跑就别解锁：每写一次 scrollTop 浏览器都会补发一个 scrollend，
@@ -2303,6 +2359,7 @@ function animStep(now){
   if(animBox) animBox.scrollTop = animFrom + (animTo - animFrom) * e;
   if(p < 1){ animId = requestAnimationFrame(animStep); return; }
   if(animBox) animBox.scrollTop = animTo;
+  progTop = Math.round(animTo);
   /* 收尾不能当场解锁：最后一帧写下的 scrollTop 会在「下一帧的 rAF 之前」派发
      scroll 事件，那时 animId 已经归零，只剩 progScrolling 挡着。当场清掉的话
      这次事件就成了「用户滑动」，跟随被误关、高亮一路往下走却不再回正。
@@ -2328,6 +2385,7 @@ function startCenterAnim(box, to, dist){
    免得被当成用户滑动、把跟随误关掉 */
 function handOffScroll(){
   if(!animId) return;
+  progTop = -1;
   stopCenterAnim();
   clearTimeout(progTimer);
   progTimer = setTimeout(endProgScroll, 90);
@@ -2338,22 +2396,61 @@ function handOffScroll(){
 function jumpTop(){
   stopCenterAnim();
   progScrolling = true;
+  progTop = 0;
   clearTimeout(progTimer);
   progTimer = setTimeout(endProgScroll, 150);
   $('#lyrics').scrollTop = 0;
 }
 
-function centerCur(){
-  if(!follow) return;
+/* 上下各留「可视高度的一半」：第一句、最后一句也能滚到正中。
+   以前只在中间几句能做到居中，歌头和歌尾被 scrollTop 的 0/最大值卡住，
+   高亮会贴着上下边缘走 —— 看着就是「位置不固定」。
+   只在数字真的变了才写样式，免得每帧改 padding 触发重排 */
+let padH = -1;
+function paintPad(){
+  const box = $('#lyrics');
+  if(!box) return;
+  const h = box.clientHeight;
+  if(!h) return;
+  const pad = Math.round(h / 2);
+  if(pad === padH) return;
+  padH = pad;
+  box.style.paddingTop = pad + 'px';
+  box.style.paddingBottom = pad + 'px';
+}
+
+/* 当前句该滚到哪：让「句子的竖直中心」对齐「可视区中心」 */
+function centerTarget(){
   const box = $('#lyrics');
   const el = lines[curIdx] && lines[curIdx].el;
-  if(!box || !el) return;
+  if(!box || !el) return null;
   const er = el.getBoundingClientRect(), br = box.getBoundingClientRect();
   const target = box.scrollTop + (er.top - br.top) - (box.clientHeight - el.offsetHeight) / 2;
   const max = Math.max(0, box.scrollHeight - box.clientHeight);
-  const top = Math.max(0, Math.min(max, target));
+  return Math.max(0, Math.min(max, target));
+}
+
+/* instant=true：不带动画，一步到位。只有「把当前句钉在原位」用得到
+   （展开/收起译文、注音之后行高变了，当前句会漂走） */
+function centerCur(instant){
+  if(!follow) return;
+  const box = $('#lyrics');
+  paintPad();
+  const top = centerTarget();
+  if(top == null) return;
   /* 位置本来就对（第一句贴顶时常见）就别开保护，否则会白吞 1.2 秒的用户滑动 */
   if(Math.abs(top - box.scrollTop) < 1){ stopCenterAnim(); endProgScroll(); return; }
+  if(instant){
+    /* 写 scrollTop 一定会派发 scroll，不立起 progScrolling 就会被当成用户滑动。
+       另外记下目标位置：事件要是在 progTimer 之后才到，靠它对账 */
+    stopCenterAnim();
+    progScrolling = true;
+    progTop = Math.round(top);
+    clearTimeout(progTimer);
+    progTimer = setTimeout(endProgScroll, 260);
+    box.scrollTop = top;
+    return;
+  }
   const dist = Math.abs(top - box.scrollTop);
   progScrolling = true;
   clearTimeout(progTimer);
@@ -2361,6 +2458,13 @@ function centerCur(){
      必须长于动画本身，正常收尾由 animStep 自己调 endProgScroll */
   progTimer = setTimeout(endProgScroll, 900 + Math.min(1800, dist));
   startCenterAnim(box, top, dist);
+}
+
+/* 把当前句钉回原位：行高变了（展开译文、开关注音）就立刻校一次，不带过渡 */
+function pinCur(){
+  if(!follow) return;
+  centerCur(true);
+  checkFab();
 }
 
 function scheduleCenter(){
@@ -2684,6 +2788,16 @@ function fitTools(){
   if(t.scrollWidth > t.clientWidth + 1) t.classList.add('cramp');
 }
 window.addEventListener('resize', fitTools);
+/* 转屏/分屏后可视高度变了，上下留白要跟着重算，否则高亮位置会偏 */
+let padTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(padTimer);
+  padTimer = setTimeout(() => {
+    padH = -1;
+    paintPad();
+    if(follow) centerCur(true);
+  }, 140);
+});
 /* 字体晚于首屏到位时会差一两个像素，等字体稳定再量一次 */
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTools).catch(() => {});
 
@@ -2795,6 +2909,10 @@ $('#fab').onclick = () => {
 $('#lyrics').addEventListener('scroll', () => {
   /* 自己推出来的滚动：既不关跟随，也不必每帧去量一遍位置（checkFab 动画结束再算） */
   if(animId || progScrolling) return;
+  /* 晚到的程序滚动：位置正好是上一次自己写下去的那个值，认下，不算用户滑动 */
+  const box = $('#lyrics');
+  if(progTop >= 0 && Math.abs(box.scrollTop - progTop) < 2){ progTop = -1; checkFab(); return; }
+  progTop = -1;
   if(follow){
     follow = false;
     $('#fab').classList.remove('hidden');
@@ -2827,6 +2945,9 @@ function setShift(on){
   $('#shiftPanel').classList.toggle('hidden', !on);
   $('#btnTiming').classList.toggle('act', on);
   if(on) paintShift();
+  /* 面板一开一关，歌词区可用高度就变了：留白要按新高度重量，当前句也得重新对中，
+     否则同一次开合之后高亮就停在偏上/偏下的位置 */
+  requestAnimationFrame(() => { padH = -1; paintPad(); if(follow) centerCur(true); });
 }
 
 $('#btnTiming').onclick = () => {
@@ -3989,14 +4110,16 @@ async function flushIfAsked(){
     await refreshGloss();
   };
 
-  /* 人工注音：只收平假名（片假名自动转，长音符ー保留），其余字符一律丢掉 */
-  const cleanKana = s => kata2hira(String(s || '')).replace(/\s+/g, '').replace(/[^\u3041-\u3096\u30fc]/g, '');
+  /* 人工注音：片假名自动转平假名，控制字符丢掉，其余**原样保留** ——
+     空格、/、～、・、（）、! 这些都是用来记连读、断拍、拉长的，不能再被吃掉。
+     只去首尾空白，中间空白留着（「か け」就是两拍） */
+  const cleanNote = s => kata2hira(String(s || ''))
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]/g, '')
+    .replace(/^\s+|\s+$/g, '');
   $('#rdSave').onclick = async () => {
     if(!wsPick){ toast('先在上面的词里点一个'); return; }
     if(!cur || !cur.rec){ toast('这首歌还没有歌词，先贴歌词'); return; }
-    const raw = $('#rdInput').value.trim();
-    const v = cleanKana(raw);
-    if(raw && !v){ toast('这里只能填假名，比如 さく'); return; }
+    const v = cleanNote($('#rdInput').value);
     const all = $('#rdAll').checked && !!v;
     await setRead(wsPick, v);
     let msg = v ? ('本歌已注音 ' + wsPick + ' → ' + v) : ('已恢复自动注音 ' + wsPick);
@@ -4029,6 +4152,17 @@ async function flushIfAsked(){
     DB.set('allTr', allTr).catch(()=>{});
   };
 
+  /* 全曲注音：只切 body 上的一个类，rt 由 CSS 藏起来 —— 不重新分词、不动行距，
+     所以正文一个字都不挪，纯粹是「看不见假名了」。用来验证能不能无注音唱下来 */
+  $('#btnRuby').onclick = () => {
+    noRuby = !noRuby;
+    paintRuby();
+    DB.set('noRuby', noRuby).catch(()=>{});
+    /* 藏起 rt 之后行高可能跟着变一点点，顺手把当前句钉回去 */
+    pinCur();
+    toast(noRuby ? '注音已关：整首都不显示假名' : '注音已显示');
+  };
+
   /* 已学会：播放页点徽章切换，歌单里点行尾徽章也能切（那里 stopPropagation，不会误开歌） */
   $('#pLearned').onclick = async () => {
     if(!cur) return;
@@ -4046,7 +4180,11 @@ async function flushIfAsked(){
     if(savedTr) allTr = true;
     const tb = $('#btnTr');
     if(tb) tb.classList.toggle('act', allTr);
+    /* 注音开关也接着上次：上次关着就还是关着，别每首歌都要再点一次 */
+    if(await DB.get('noRuby')) noRuby = true;
+    paintRuby();
   }catch(e){}
+  paintRuby();   /* 存储读不出来也要把按钮状态画对（默认开） */
 
   if(location.search.indexOf('demo') >= 0){
     runDemo().catch(e => {
