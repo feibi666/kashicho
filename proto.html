@@ -106,10 +106,11 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .tools.last{padding-bottom:calc(var(--safe-b) + 8px)}
 .tools::-webkit-scrollbar{display:none}
 .tools .sp{flex:1;min-width:4px}
-.tbtn{flex:none;width:30px;height:26px;font-size:12px;line-height:1;color:var(--muted);border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center}
+.tbtn{flex:none;width:30px;height:26px;font-size:12px;line-height:1;color:var(--muted);border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .tbtn.act{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
-/* 「全注」是两字，固定 30px 装不下 */
-.tbtn.wide{width:auto;min-width:30px;padding:0 7px;font-size:11px;letter-spacing:.5px}
+/* 两字按钮（全注 / 全译 / 贴词 / 取轴）：字号跟旁边一样是 12px，
+   撑宽只为装下两个字，高度/圆角/边框都跟单字按钮一致 */
+.tbtn.wide{width:auto;min-width:30px;padding:0 5px}
 .pill{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap;flex:none}
 .pill.act{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .modewrap{position:relative;flex:none}
@@ -134,9 +135,9 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 注音开关（「全注」，在工具行第一行最左边）：开=accent 色，关=灰底加一道删除线，
-   一眼能看出现在是哪种 */
-.qbtn.off,.tbtn.off{color:var(--faint);text-decoration:line-through;background:var(--surf)}
+/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字），关着 = .off（划一道，
+   但用正常字色，不淡显）。两个标签显示逻辑一致，一眼就能看出是开还是关 */
+.qbtn.off,.tbtn.off{color:var(--muted);text-decoration:line-through}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
@@ -177,12 +178,13 @@ body.noruby .line rt{display:none}
 .line.cur{background:var(--accent-soft)}
 .line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
 /* 选段（A-B）区间：整段铺一层极淡的暖色 + 左端细竖条。
-   跟「当前句」的蓝色底叠在一起时把竖条让给当前句（.cur 用的是 ::before，
-   这里用 ::after，两个都画会变成两根并排的条） */
+   区间里的「当前句」不能再用那层标准蓝底 —— 跟区间外一模一样，就看不出它在选段里，
+   尤其是 A/B 正好是当前句时最明显。这里改成「蓝底压深一档」（仍属蓝色系，
+   一眼还是当前句），左端继续走选段的暖条，整段竖条不断、行也落在暖色带里 */
 .line.ab{background:#F5F1E6}
 .line.ab::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:3px;background:#D8C9A6;border-radius:1px}
-.line.ab.cur{background:var(--accent-soft)}
-.line.ab.cur::after{display:none}
+.line.ab.cur{background:#DAE7F3}
+.line.ab.cur::before{display:none}
 .line ruby{ruby-align:center}
 .line ruby rt{font-size:.52em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
@@ -258,7 +260,9 @@ input[type=text]::placeholder{color:var(--faint)}
 .qrow:active{background:var(--surf)}
 .qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .qrow .qt{flex:1;min-width:0}
-.qrow .qi{font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 歌名行跟歌单完全一套：歌名自己省略，徽章紧跟其后，不许另占一列 */
+.qrow .qi{display:flex;align-items:center;gap:5px;min-width:0}
+.qrow .qi .tt{flex:0 1 auto;min-width:0;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
 .qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -404,10 +408,9 @@ input[type=text]::placeholder{color:var(--faint)}
     </div>
     <div class="tools">
       <button class="tbtn wide" id="btnRuby" aria-label="全曲注音开关" aria-pressed="true">全注</button>
-      <button class="tbtn" id="btnTr">译</button>
-      <button class="tbtn" id="btnDic">音</button>
-      <button class="tbtn" id="btnLyric">词</button>
-      <button class="tbtn" id="btnNet">轴</button>
+      <button class="tbtn wide" id="btnTr">全译</button>
+      <button class="tbtn wide" id="btnLyric">贴词</button>
+      <button class="tbtn wide" id="btnNet">取轴</button>
     </div>
     <div class="tools last">
       <button class="pill" id="btnRate">1×</button>
@@ -415,7 +418,7 @@ input[type=text]::placeholder{color:var(--faint)}
       <button class="pill" id="btnAb">选段</button>
       <button class="pill" id="btnTiming">调轴</button>
       <button class="pill" id="btnMode">列表循环<span class="car">▾</span></button>
-      <button class="pill" id="btnKey">调</button>
+      <button class="pill" id="btnKey">音调</button>
     </div>
   </div>
 
@@ -502,19 +505,6 @@ input[type=text]::placeholder{color:var(--faint)}
       <button class="qx" id="qClose" aria-label="关闭">✕</button>
     </div>
     <div class="qlist" id="qList"></div>
-  </div>
-</div>
-
-<div class="sheet hidden" id="dicSheet">
-  <div class="inner">
-    <h2>读音例外</h2>
-    <div class="hint">一行一条，前面写词、后面写读音，中间空格：<br><code>宇宙 そら</code><br>这里写的会盖过自动分词的结果。<b>只对这首歌生效</b>——同一个词在别的歌里怎么念，另算。</div>
-    <textarea id="dicInput" placeholder="宇宙 そら&#10;未来 あす"></textarea>
-    <div class="row">
-      <span class="sp"></span>
-      <button class="btn" id="dicCancel">取消</button>
-      <button class="btn primary" id="dicSave">保存</button>
-    </div>
   </div>
 </div>
 
@@ -2245,8 +2235,14 @@ function applyAllTr(on){
   pinCur();
   /* 两帧之后再恢复过渡：一帧不够，样式还没重算完就放开会被浏览器合并成一次过渡 */
   requestAnimationFrame(() => requestAnimationFrame(() => { if(box) box.classList.remove('notrans'); }));
+  paintTr();
+}
+/* 「全译」和「全注」一套显示逻辑：开着蓝圈蓝底蓝字，关着划一道（不淡显） */
+function paintTr(){
   const b = $('#btnTr');
-  if(b) b.classList.toggle('act', allTr);
+  if(!b) return;
+  b.classList.toggle('act', allTr);
+  b.classList.toggle('off', !allTr);
 }
 function onLineTap(i, el){
   /* 选段进行中点歌词 = 设端点，绝不能顺手把译文展开 */
@@ -2262,6 +2258,7 @@ function paintRuby(){
   document.body.classList.toggle('noruby', noRuby);
   const b = $('#btnRuby');
   if(!b) return;
+  b.classList.toggle('act', !noRuby);
   b.classList.toggle('off', noRuby);
   b.setAttribute('aria-pressed', noRuby ? 'false' : 'true');
 }
@@ -2754,16 +2751,17 @@ function renderQueue(){
     const s = songs[idx];
     if(!s) return;
     const p = nameOf(s.name);
-    /* 副标题行同歌单：左边歌手（有出处就带上）、右边累计时长。歌名和徽章都不许把这一行挤掉 */
+    /* 歌名行同歌单：歌名 + 两个徽章（「✓会」），徽章跟着歌名走、不另占一列；
+       副标题行左边歌手（有出处就带上）、右边累计时长 */
     const qms = statText(STATS[s.name]);
     const qsub = nameSub(s.name);
     html += '<div class="qrow' + (s.name === cn ? ' on' : '') + '" data-i="' + idx + '">' +
       '<div class="qn">' + (k + 1) + '</div>' +
-      '<div class="qt"><div class="qi">' + esc(p.title) + '</div>' +
+      '<div class="qt"><div class="qi"><span class="tt">' + esc(p.title) + '</span>' +
+      (isLearned(s.name) ? '<div class="qb lr">✓会</div>' : '') +
+      '<div class="qb bd hidden">词</div></div>' +
       '<div class="qa"><span class="aa">' + esc(qsub) + '</span>' +
-      (qms ? '<span class="ms">' + qms + '</span>' : '') + '</div></div>' +
-      (isLearned(s.name) ? '<div class="qb lr">✓</div>' : '') +
-      '<div class="qb bd hidden">词</div></div>';
+      (qms ? '<span class="ms">' + qms + '</span>' : '') + '</div></div></div>';
   });
   box.innerHTML = html;
   $('#qSub').textContent = (mode === 'shuffle' ? '随机顺序 · ' : '') + queue.length + ' 首';
@@ -2866,7 +2864,7 @@ document.addEventListener('click', () => {
 function paintKey(){
   const b = $('#btnKey');
   if(!b) return;
-  b.textContent = keyShift === 0 ? '调' : '调' + (keyShift > 0 ? '+' + keyShift : keyShift);
+  b.textContent = '音调' + (keyShift === 0 ? '' : (keyShift > 0 ? '+' + keyShift : '' + keyShift));
   b.classList.toggle('act', keyShift !== 0);
   const box = $('#keyMenu');
   if(box) box.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.k === keyShift));
@@ -3334,26 +3332,8 @@ $('#impCancel').onclick = () => { impData = null; $('#impSheet').classList.add('
 $('#impSkip').onclick = () => doImport(false);
 $('#impOver').onclick = () => doImport(true);
 
-/* ================= 读音例外（每首歌一份） ================= */
-$('#btnDic').onclick = () => {
-  if(!cur || !cur.rec){ toast('先把歌词贴进来'); return; }
-  $('#dicInput').value = cur.rec.dict || '';
-  $('#dicSheet').classList.remove('hidden');
-};
-$('#dicCancel').onclick = () => $('#dicSheet').classList.add('hidden');
-$('#dicSave').onclick = async () => {
-  if(!cur || !cur.rec) return;
-  const txt = $('#dicInput').value;
-  const n = applyDict(txt);
-  cur.rec.dict = txt;
-  $('#dicSheet').classList.add('hidden');
-  mask(true, '重新注音…');
-  try{
-    await persistRec();
-    await buildLines();
-  }finally{ mask(false); }
-  toast(n ? '已存 ' + n + ' 条例外，只对这首歌生效' : '已清空这首歌的例外');
-};
+/* 读音例外面板已撤：双击歌词逐个词标读音更直接，两个入口做同一件事，
+   就把这条老的批量文本路去掉了。老歌词里存着的 rec.dict 仍然照常生效（applyDict 没动） */
 
 /* ================= 取网易云时间轴 ================= */
 $('#btnNet').onclick = () => {
@@ -4284,13 +4264,13 @@ async function flushIfAsked(){
     await retireLegacyRead();
     const savedTr = await DB.get('allTr');
     if(savedTr) allTr = true;
-    const tb = $('#btnTr');
-    if(tb) tb.classList.toggle('act', allTr);
+    paintTr();
     /* 注音开关也接着上次：上次关着就还是关着，别每首歌都要再点一次 */
     if(await DB.get('noRuby')) noRuby = true;
     paintRuby();
   }catch(e){}
   paintRuby();   /* 存储读不出来也要把按钮状态画对（默认开） */
+  paintTr();
 
   if(location.search.indexOf('demo') >= 0){
     runDemo().catch(e => {
