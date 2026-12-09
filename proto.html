@@ -42,17 +42,18 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song:active{background:var(--surf)}
 .song .n{flex:none;width:22px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .song .t{flex:1;min-width:0}
-.song .ti{font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 歌名行：歌名自己省略，两个徽章 flex:none 跟它同一行。
+   上一版把徽章挪到行尾单独一列，窄屏上直接把长歌名压成了「…」，
+   现在徽章贴着歌名末尾走，放不下时先缩歌名、再缩到「…」为止 */
+.song .ti{display:flex;align-items:center;gap:5px;min-width:0}
+/* 歌名按内容宽度排，徽章紧跟在它后面（不是甩到最右边）：读起来就是「歌名 [✓会] [词]」。
+   只有一行放不下时才缩歌名，缩到「…」为止，徽章永远不参与压缩 */
+.song .ti .tt{flex:0 1 auto;min-width:0;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 副标题行：左边歌手（可省略），右边累计收听时长。整行不换行、不加高 */
 .song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
 .song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 行尾一组：累计时长 +「已学会」+「词」。累计时长原来跟在歌手后面，
-   读起来像歌手名的一部分，副标题行也太挤，挪过来跟两个徽章排一行。
-   单独一层容器就是为了间距小一点（6px），别用 .song 那个 12px 把歌名挤没了 */
-.song .tail{flex:none;display:flex;align-items:center;gap:6px}
-.song .tail .ms{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.song .badge{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
+.song .badge{flex:none;font-size:10px;line-height:1.4;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px;opacity:.85}
 /* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
 .song .badge.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
 .song .badge.lr:active{background:#E4F2E9}
@@ -99,38 +100,43 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
 
-/* 工具行：音 / 词 / 轴 / 译 + 常用开关，一行放不下就横滑 */
-.tools{display:flex;align-items:center;gap:6px;padding:2px 12px calc(var(--safe-b) + 8px);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* 工具行：现在拆成两行——上面一行是四个「面板/开关」（全注 译 音 词 轴），
+   下面一行是播放相关的（1× 单句 选段 调轴 模式 调）。一行放不下就横滑 */
+.tools{display:flex;align-items:center;gap:6px;padding:2px 12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tools.last{padding-bottom:calc(var(--safe-b) + 8px)}
 .tools::-webkit-scrollbar{display:none}
 .tools .sp{flex:1;min-width:4px}
 .tbtn{flex:none;width:30px;height:26px;font-size:12px;line-height:1;color:var(--muted);border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center}
 .tbtn.act{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+/* 「全注」是两字，固定 30px 装不下 */
+.tbtn.wide{width:auto;min-width:30px;padding:0 7px;font-size:11px;letter-spacing:.5px}
 .pill{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap;flex:none}
 .pill.act{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .modewrap{position:relative;flex:none}
 .modewrap .car{font-size:9px;margin-left:3px;opacity:.7}
-/* 菜单挂在 #player 上而不是按钮里：工具行有 overflow-x，绝对定位的子元素会被裁掉 */
-.modemenu{position:absolute;bottom:calc(var(--safe-b) + 44px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
+/* 菜单挂在 #player 上而不是按钮里：工具行有 overflow-x，绝对定位的子元素会被裁掉。
+   底边按「两行工具行 + 一点空隙」算，不然会盖住上面那一行 */
+.modemenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
 .modemenu button{display:block;width:100%;text-align:left;font-size:12px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
 .modemenu button.on{color:var(--accent);background:var(--accent-soft)}
-/* 调：9 个半音档横排，右端对齐「循环」那颗按钮 */
-.keymenu{position:absolute;bottom:calc(var(--safe-b) + 44px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
+/* 调：9 个半音档横排，右端对齐「调」那颗按钮 */
+.keymenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
 .keymenu button{width:30px;height:28px;font-size:12px;line-height:1;border-radius:6px;color:var(--fg);font-variant-numeric:tabular-nums}
 .keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
-/* 工具行本来就是「刚好塞满」的：360 宽的老机型上原样只剩 1px 余量，多一颗按钮就会被右边缘切掉。
-   所以加一档紧凑模式，由 fitTools() 按实测宽度自动挂上（宽屏上不会触发，视觉不变） */
+/* 工具行在 360 宽的老机型上很容易贴边：加一档紧凑模式，由 fitTools() 按实测宽度
+   逐行挂上（宽屏上不会触发，视觉不变） */
 .tools.cramp{gap:3px;padding-left:9px;padding-right:9px}
 .tools.cramp .tbtn{width:27px}
+.tools.cramp .tbtn.wide{width:auto;padding:0 5px}
 .tools.cramp .pill{padding:5px 6px}
 
 .seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 注音开关：工具行已经塞满（再加一颗就会把「调」挤出屏幕），所以挂在进度条这一行的右端。
-   开=accent 色的「あ」，关=灰底加一道删除线，一眼能看出现在是哪种 */
-.qbtn.off{color:var(--faint);text-decoration:line-through;background:var(--surf)}
-#btnRuby{font-size:12px;line-height:1.25;padding:2px 7px}
+/* 注音开关（「全注」，在工具行第一行最左边）：开=accent 色，关=灰底加一道删除线，
+   一眼能看出现在是哪种 */
+.qbtn.off,.tbtn.off{color:var(--faint);text-decoration:line-through;background:var(--surf)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
@@ -170,6 +176,13 @@ body.noruby .line rt{display:none}
 .line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
 .line.cur{background:var(--accent-soft)}
 .line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
+/* 选段（A-B）区间：整段铺一层极淡的暖色 + 左端细竖条。
+   跟「当前句」的蓝色底叠在一起时把竖条让给当前句（.cur 用的是 ::before，
+   这里用 ::after，两个都画会变成两根并排的条） */
+.line.ab{background:#F5F1E6}
+.line.ab::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:3px;background:#D8C9A6;border-radius:1px}
+.line.ab.cur{background:var(--accent-soft)}
+.line.ab.cur::after{display:none}
 .line ruby{ruby-align:center}
 .line ruby rt{font-size:.52em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
@@ -375,7 +388,7 @@ input[type=text]::placeholder{color:var(--faint)}
       <div class="tt" id="pTitle">—</div>
       <div class="st" id="pTime">0:00 / 0:00</div>
     </div>
-    <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn" id="btnRuby" aria-label="全曲注音开关" aria-pressed="true">あ</button><button class="qbtn hidden" id="qBtn">0/0</button></div>
+    <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn hidden" id="qBtn">0/0</button></div>
     <div class="ctrl">
       <button class="back" id="back" aria-label="返回歌单">‹</button>
       <button class="cover" id="pCover" aria-label="封面，点一下换">
@@ -390,15 +403,18 @@ input[type=text]::placeholder{color:var(--faint)}
       </div>
     </div>
     <div class="tools">
+      <button class="tbtn wide" id="btnRuby" aria-label="全曲注音开关" aria-pressed="true">全注</button>
       <button class="tbtn" id="btnTr">译</button>
       <button class="tbtn" id="btnDic">音</button>
       <button class="tbtn" id="btnLyric">词</button>
       <button class="tbtn" id="btnNet">轴</button>
-      <span class="sp"></span>
+    </div>
+    <div class="tools last">
       <button class="pill" id="btnRate">1×</button>
       <button class="pill" id="btnLoop">单句</button>
+      <button class="pill" id="btnAb">选段</button>
       <button class="pill" id="btnTiming">调轴</button>
-      <button class="pill" id="btnMode">循环<span class="car">▾</span></button>
+      <button class="pill" id="btnMode">列表循环<span class="car">▾</span></button>
       <button class="pill" id="btnKey">调</button>
     </div>
   </div>
@@ -1711,6 +1727,10 @@ let lines = [];
 let curIdx = -1;
 let loopOn = false;
 let loopIdx = -1;
+/* 选段（A-B）循环：只在这一次打开里有效，不落盘。
+   abPick=true 表示正等用户点第二句（点第一句已经记成 A）；abA/abB 是行号区间，B>=A。
+   abB<0 就是没设完，此时不循环。 */
+let abOn = false, abPick = false, abA = -1, abB = -1;
 let rate = 1;
 /* 「调」：这首歌要比原调升/降几个半音（-4..+4，整数）。按歌存，默认 0 = 原调。
    只做记录与显示，不改声音：真移调要走 Web Audio + WSOLA，浏览器里做出来音质不如原生播放器，
@@ -2007,13 +2027,14 @@ function renderList(){
     const el = document.createElement('div');
     el.className = 'song';
     const ms = statText(STATS[s.name]);
-    /* 副标题行只放歌手；累计时长和两个徽章一起排在行尾（见上面 .song .tail） */
+    /* 歌名行放歌名 + 两个徽章（徽章写「✓会」，两字省地方）；副标题行放歌手 + 累计时长。
+       徽章不再单独占一列，长歌名才有地方显示 */
     el.innerHTML = '<div class="n">' + (i + 1) + '</div>' +
-      '<div class="t"><div class="ti">' + esc(p.title) + '</div>' +
-      '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span></div></div>' +
-      '<div class="tail">' + (ms ? '<span class="ms">' + ms + '</span>' : '') +
-      '<div class="badge lr' + (isLearned(s.name) ? '' : ' hidden') + '">✓ 已学会</div>' +
-      '<div class="badge bd hidden">词</div></div>';
+      '<div class="t"><div class="ti"><span class="tt">' + esc(p.title) + '</span>' +
+      '<div class="badge lr' + (isLearned(s.name) ? '' : ' hidden') + '">✓会</div>' +
+      '<div class="badge bd hidden">词</div></div>' +
+      '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
+      (ms ? '<span class="ms">' + ms + '</span>' : '') + '</div></div>';
     el.onclick = () => openSong(i);
     /* 点徽章只切换标记，不打开这首歌 */
     const lb = el.querySelector('.lr');
@@ -2044,6 +2065,7 @@ async function openSong(i, opts){
   follow = true;
   jumpTop();
   lines = []; curIdx = -1; loopIdx = -1; loopOn = false; $('#btnLoop').classList.remove('act');
+  abReset();                   /* 选段是这一次打开里的临时状态，换歌就作废 */
   /* 查词面板还开着的话，它记的是上一首的行号；切歌后必须清掉，
      否则接着点「注音/释义」会把词写到新歌头上 */
   wsIdx = -1; wsPick = ''; wsPickLemma = '';
@@ -2207,6 +2229,7 @@ function renderLyrics(){
     frag.appendChild(el);
   });
   box.appendChild(frag);
+  paintAb();                   /* 重画歌词会把区间底纹一起冲掉，顺手补回来 */
 }
 
 /* 全部译文开关：一次性给所有行加/去 .open，之后单句点击照常覆盖
@@ -2226,6 +2249,8 @@ function applyAllTr(on){
   if(b) b.classList.toggle('act', allTr);
 }
 function onLineTap(i, el){
+  /* 选段进行中点歌词 = 设端点，绝不能顺手把译文展开 */
+  if(abPick){ abPickPoint(i); return; }
   el.classList.toggle('open');
   /* 展开的是当前句或它上面的句子时，当前句会被顶走；下面的句子不影响，别乱动视口 */
   if(i <= curIdx) pinCur();
@@ -2241,12 +2266,16 @@ function paintRuby(){
   b.setAttribute('aria-pressed', noRuby ? 'false' : 'true');
 }
 
-/* 点行首三角：从这句播 */
+/* 点行首三角：从这句播。
+   顺带把「跟随」重新打开：以前手动滑走以后 follow=false，点三角只换高亮、视口一动不动，
+   还得再点一次「回到当前句」才看得见 —— 点三角本身就是「我要听这句」，那就该滚到正中 */
 function seekToLine(i, hard){
   if(!lines[i]) return;
   try{ au.currentTime = Math.max(0, lines[i].t); }catch(e){}
   curIdx = i;
   if(loopOn){ loopIdx = i; }
+  follow = true;
+  if(centerTimer){ clearTimeout(centerTimer); centerTimer = 0; }
   paintCur();
   if(hard) au.play().catch(()=>{});
 }
@@ -2261,12 +2290,75 @@ function loopCheck(){
   return false;
 }
 
+/* ================= 选段（A-B）循环 ================= */
+/* 区间用行号记：从 A 的起点播到 B 的终点（B 是最后一句就用整首时长），然后跳回 A。
+   和「单句」互斥；只在这首歌的这一次打开里有效，不落盘 */
+function abRange(){
+  if(!abOn || abB < 0 || abA < 0 || abB < abA || !lines[abA]) return null;
+  const s = lines[abA].t;
+  const e = lines[abB + 1] ? lines[abB + 1].t : au.duration;
+  if(!isFinite(e) || e <= s) return null;
+  return { s, e };
+}
+
+function abCheck(){
+  const r = abRange();
+  if(!r) return false;
+  if(au.currentTime >= r.e - 0.02){ au.currentTime = r.s; return true; }
+  return false;
+}
+
+/* 按钮和区间底纹一起重画：按钮上直接显示现在处在哪一步，就不必靠 toast 记 */
+function paintAb(){
+  const on = abOn && abB >= abA;
+  document.querySelectorAll('#lyrics .line').forEach(el => {
+    el.classList.toggle('ab', on && +el.dataset.i >= abA && +el.dataset.i <= abB);
+  });
+  const b = $('#btnAb');
+  if(!b) return;
+  b.classList.toggle('act', abOn);
+  b.textContent = abPick ? (abA < 0 ? '选A' : '选B') : (on ? 'A-B' : '选段');
+}
+
+function abReset(){
+  abOn = false; abPick = false; abA = -1; abB = -1;
+  document.querySelectorAll('#lyrics .line.ab').forEach(el => el.classList.remove('ab'));
+  const b = $('#btnAb');
+  if(b){ b.classList.remove('act'); b.textContent = '选段'; }
+}
+
+/* 选段过程中点歌词 = 设端点，不展开译文 */
+function abPickPoint(i){
+  if(abA < 0){
+    abA = i;
+    paintAb();
+    toast('A = 第 ' + (i + 1) + ' 句，再点一句当结尾 B');
+    return;
+  }
+  /* 点在 A 上面就自动对调：不用让人退出来重选一遍 */
+  let a = abA, b = i;
+  if(b < a){ const t = a; a = b; b = t; }
+  abA = a; abB = b; abPick = false;
+  if(!abRange()){ toast('这一句还没有时间点，换一句试试'); abReset(); return; }
+  paintAb();
+  /* 设完立刻从 A 开播：选段就是为了反复磨这几句，再点一次播放是多余动作 */
+  seekToLine(a, true);
+  startTick();
+  toast('循环第 ' + (a + 1) + '–' + (b + 1) + ' 句');
+}
+
 function tick(){
   if(au.paused){ rafId = 0; return; }
   rafId = requestAnimationFrame(tick);
   if(!au.duration) return;
   const t = au.currentTime;
 
+  if(abOn){
+    if(abCheck()) return;
+    syncCur(false);
+    updProgress(t);
+    return;
+  }
   if(loopOn && loopIdx >= 0 && lines[loopIdx]){
     if(loopCheck()) return;
     if(curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
@@ -2277,8 +2369,9 @@ function tick(){
   updProgress(t);
 }
 
-/* 页面进后台时 rAF 会暂停，用 timeupdate 兜住单句循环 */
+/* 页面进后台时 rAF 会暂停，用 timeupdate 兜住单句 / 选段循环 */
 au.addEventListener('timeupdate', () => {
+  if(abCheck()) return;
   if(loopCheck() && curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
 });
 
@@ -2564,8 +2657,8 @@ $('#btnPlay').onclick = togglePlay;
 
 /* ================= 播放模式 ================= */
 const MODE_TXT = { list: '列表循环', one: '单曲循环', shuffle: '随机播放' };
-/* 底部工具行窄，按钮上只用两个字；菜单里仍是全称 */
-const MODE_SHORT = { list: '循环', one: '单曲', shuffle: '随机' };
+/* 按钮上就直接写全称：原来的「循环 / 单曲 / 随机」两个字看不出到底会怎么播，
+   而且「单曲」和旁边那颗单句循环的「单句」摆在一起，根本分不清谁是谁 */
 
 /* 列表模式下顺序就是 0..n-1；随机模式洗一次牌，绝不用每次 random 抽（会连播同一首） */
 function rebuildQueue(curSongIdx){
@@ -2588,7 +2681,7 @@ function curSongIdx(){
 }
 
 function paintMode(){
-  $('#btnMode').innerHTML = (MODE_SHORT[mode] || MODE_TXT[mode]) + '<span class="car">▾</span>';
+  $('#btnMode').innerHTML = (MODE_TXT[mode] || MODE_TXT.list) + '<span class="car">▾</span>';
   $('#modeMenu').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === mode));
 }
 
@@ -2780,12 +2873,12 @@ function paintKey(){
   fitTools();
 }
 
-/* 工具行放不下就切紧凑档：宁可变窄一点，也别让最右边那颗被 overflow 裁掉 */
+/* 两行工具行各量各的：哪一行真的溢出了，才把紧凑档挂到那一行上 */
 function fitTools(){
-  const t = document.querySelector('.tools');
-  if(!t) return;
-  t.classList.remove('cramp');
-  if(t.scrollWidth > t.clientWidth + 1) t.classList.add('cramp');
+  document.querySelectorAll('.tools').forEach(t => {
+    t.classList.remove('cramp');
+    if(t.scrollWidth > t.clientWidth + 1) t.classList.add('cramp');
+  });
 }
 window.addEventListener('resize', fitTools);
 /* 转屏/分屏后可视高度变了，上下留白要跟着重算，否则高亮位置会偏 */
@@ -2849,6 +2942,8 @@ function restartSong(){
 }
 
 au.addEventListener('ended', () => {
+  /* 选段循环正好收在歌尾：跳回 A 接着来，别顺手切下一首 */
+  if(abOn){ const r = abRange(); if(r){ au.currentTime = r.s; au.play().catch(()=>{}); return; } }
   /* 没有队列可切（临时选了几首、只有一首）时，音频停了但状态还挂着 playing，
      卡片会显示成「正在播」却没有声音；明确改成 paused */
   if(!songs.length){ msSetState('paused'); return; }
@@ -2864,15 +2959,26 @@ $('#btnRate').onclick = () => {
 };
 
 $('#btnLoop').onclick = () => {
+  if(!lines.length && !loopOn){ toast('还没有歌词'); return; }
   loopOn = !loopOn;
   $('#btnLoop').classList.toggle('act', loopOn);
   if(loopOn){
+    abReset();                    /* 和选段互斥，两个一起开只会互相抢 */
     loopIdx = curIdx >= 0 ? curIdx : 0;
-    if(!lines.length){ loopOn = false; $('#btnLoop').classList.remove('act'); toast('还没有歌词'); return; }
     seekToLine(loopIdx, false);
     startTick();
     toast('只循环这一句');
   } else { loopIdx = -1; }
+};
+
+/* 选段：点开 → 点一句设 A、再点一句设 B → 立刻从 A 开播；再点这个按钮退出 */
+$('#btnAb').onclick = () => {
+  if(abOn || abPick){ abReset(); toast('已退出选段'); return; }
+  if(!lines.length){ toast('还没有歌词，没法选段'); return; }
+  if(loopOn){ loopOn = false; loopIdx = -1; $('#btnLoop').classList.remove('act'); }
+  abOn = true; abPick = true; abA = -1; abB = -1;
+  paintAb();
+  toast('点一句当开头 A');
 };
 
 $('#seek').oninput = e => {
