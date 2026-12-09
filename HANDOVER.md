@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-10 凌晨 · 对应提交 `HEAD`（仅 `proto.html`，未发版）· 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-10 凌晨 · 对应提交 `070546d`（`index.html` 与 `proto.html` 已同步）· 线上 `SHELL v38` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -975,3 +975,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `03f8652` | **歌单行返工 + 工具行拆两行 + A-B 选段**（只改 proto，未发版）：徽章改为「✓会 / 词」紧跟歌名同一行（`.tt` `flex:0 1 auto`），长歌名不再被挤没，时长回副标题行；点行首三角自动恢复 `follow` 并滚到正中；`.tools` 拆两行（上排 `全注 译 音 词 轴`、下排 `1× 单句 选段 调轴 模式 调`），`fitTools()` 逐行判 `.cramp`，两个浮层菜单 `bottom` 抬到 `+76`；模式按钮显示全称；新增 `#btnAb` 选段循环（`abA/abB`，tick/timeupdate/ended 三处兜，与单句互斥、不落盘）。详见 §5.19 |
 | `f6c392b` | **播放列表行返工 + 全注/全译统一 + 撤读音例外 + 三处改名 + 选段叠色**（只改 proto，未发版）：`renderQueue()` 是独立模板，此前徽章是 `.qt` 兄弟、垂直居中在歌名与歌手之间且文案只有 `✓`，改成 `[歌名][✓会][词]`；`paintTr()` 与 `paintRuby()` 共用一套状态（开 `.act` / 关 `.off` 划一道但不淡显），四个两字按钮统一 `.tbtn.wide` + 12px；删 `#btnDic`「音」及其面板（`applyDict`/`rec.dict` 保留）；词→贴词、轴→取轴、调→音调；`.line.ab.cur` 改 `#DAE7F3` + 暖条不断。详见 §5.20 |
 | `b6a6270` | **徽章回右对齐 + 关态灰框 + 全注静默 + 选段混色再调**（只改 proto，未发版）：`.ti .tt` / `.qi .tt` 从 `flex:0 1 auto` 回 `flex:1 1 auto`，徽章（`flex:none`）钉回行尾同一列，长歌名照旧缩到 `…`；`.tbtn.off` 去掉删除线，改 1px **虚线**灰框 + 浅灰底 + 比 `--muted` 浅一档的灰字（`1px dashed #D3CDBE / #F5F3ED / #8A857E`，盒子尺寸与 `.act` 完全一致）；`#btnRuby` 的 toast 撤掉；`.line.ab.cur` `#DAE7F3` → `#DEEDEC`（偏暖浅青蓝），`.line.ab::after` 暖条 `#D8C9A6` → `#C8A24B` 更醒目。详见 §5.21 |
+| `070546d` | **正式版上线**（`SHELL v38`）：`b6a6270` / `7fd5c73` / `f97424f` 三次 proto 改动同步进 `index.html`（徽章右对齐、关态虚线灰框、全注静默、选段混色与暖条）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上 `index.html` / `proto.html` / `sw.js` 三者 MD5 与本地逐字节一致；正式版 iframe 冒烟：11 行 demo、`.tbtn.off` 实测 `dashed 1px / #F5F3ED / #8A857E`、`.tbtn.act` 实线 + `#E9F1FA`、`.line.ab.cur` = `#DEEDEC`、暖条 `#C8A24B`、无 `#envbar`、零异常 |
