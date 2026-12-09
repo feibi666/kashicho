@@ -42,13 +42,12 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song:active{background:var(--surf)}
 .song .n{flex:none;width:22px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .song .t{flex:1;min-width:0}
-/* 歌名行：歌名自己省略，两个徽章 flex:none 跟它同一行。
-   上一版把徽章挪到行尾单独一列，窄屏上直接把长歌名压成了「…」，
-   现在徽章贴着歌名末尾走，放不下时先缩歌名、再缩到「…」为止 */
+/* 歌名行：两个徽章 flex:none，钉在行尾（右对齐），歌名把中间的空间占满。
+   不要改回「徽章紧跟歌名」：那样徽章的横向位置会随歌名长短上下乱跳，
+   一列歌扫下去找不到同一列；右对齐时 [✓会][词] 永远是两条竖线 */
 .song .ti{display:flex;align-items:center;gap:5px;min-width:0}
-/* 歌名按内容宽度排，徽章紧跟在它后面（不是甩到最右边）：读起来就是「歌名 [✓会] [词]」。
-   只有一行放不下时才缩歌名，缩到「…」为止，徽章永远不参与压缩 */
-.song .ti .tt{flex:0 1 auto;min-width:0;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 歌名 flex:1 吃满剩余宽度，放不下时自己缩到「…」；徽章永远不参与压缩 */
+.song .ti .tt{flex:1 1 auto;min-width:0;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 副标题行：左边歌手（可省略），右边累计收听时长。整行不换行、不加高 */
 .song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
 .song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -135,9 +134,10 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字），关着 = .off（划一道，
-   但用正常字色，不淡显）。两个标签显示逻辑一致，一眼就能看出是开还是关 */
-.qbtn.off,.tbtn.off{color:var(--muted);text-decoration:line-through}
+/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字）；
+   关着 = .off（灰底 + 灰框）。边框一直是 1px，开关两态盒子大小完全一样，切换时不抖。
+   原来关着用删除线，字面上多一道划痕，看着像「坏了 / 被划掉」；灰底干净得多 */
+.tbtn.off{color:var(--muted);border-color:#DAD5C7;background:#F0EDE5}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
@@ -177,13 +177,13 @@ body.noruby .line rt{display:none}
 .line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
 .line.cur{background:var(--accent-soft)}
 .line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
-/* 选段（A-B）区间：整段铺一层极淡的暖色 + 左端细竖条。
+/* 选段（A-B）区间：整段铺一层极淡的暖色 + 左端一条明显的暖色竖条（标段落用）。
    区间里的「当前句」不能再用那层标准蓝底 —— 跟区间外一模一样，就看不出它在选段里，
-   尤其是 A/B 正好是当前句时最明显。这里改成「蓝底压深一档」（仍属蓝色系，
-   一眼还是当前句），左端继续走选段的暖条，整段竖条不断、行也落在暖色带里 */
+   尤其是 A/B 正好是当前句时最明显。这里用一层「偏暖的浅青蓝」（亮度跟暖色带接近，
+   色相往黄侧偏一点），既还是「当前句」，又一眼分得清它落在选段里；左端换暖条，竖条不断 */
 .line.ab{background:#F5F1E6}
-.line.ab::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:3px;background:#D8C9A6;border-radius:1px}
-.line.ab.cur{background:#DAE7F3}
+.line.ab::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:3px;background:#C8A24B;border-radius:1px}
+.line.ab.cur{background:#DEEDEC}
 .line.ab.cur::before{display:none}
 .line ruby{ruby-align:center}
 .line ruby rt{font-size:.52em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
@@ -260,9 +260,9 @@ input[type=text]::placeholder{color:var(--faint)}
 .qrow:active{background:var(--surf)}
 .qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .qrow .qt{flex:1;min-width:0}
-/* 歌名行跟歌单完全一套：歌名自己省略，徽章紧跟其后，不许另占一列 */
+/* 歌名行跟歌单完全一套：徽章右对齐钉在行尾（不紧跟歌名，免得上下跳列） */
 .qrow .qi{display:flex;align-items:center;gap:5px;min-width:0}
-.qrow .qi .tt{flex:0 1 auto;min-width:0;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .qi .tt{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
 .qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -2237,7 +2237,7 @@ function applyAllTr(on){
   requestAnimationFrame(() => requestAnimationFrame(() => { if(box) box.classList.remove('notrans'); }));
   paintTr();
 }
-/* 「全译」和「全注」一套显示逻辑：开着蓝圈蓝底蓝字，关着划一道（不淡显） */
+/* 「全译」和「全注」一套显示逻辑：开着蓝圈蓝底蓝字，关着灰圈灰底（同一个盒子大小） */
 function paintTr(){
   const b = $('#btnTr');
   if(!b) return;
@@ -4239,14 +4239,14 @@ async function flushIfAsked(){
   };
 
   /* 全曲注音：只切 body 上的一个类，rt 由 CSS 藏起来 —— 不重新分词、不动行距，
-     所以正文一个字都不挪，纯粹是「看不见假名了」。用来验证能不能无注音唱下来 */
+     所以正文一个字都不挪，纯粹是「看不见假名了」。用来验证能不能无注音唱下来。
+     开关状态看按钮本身（蓝框 / 灰框）就够，不再弹提示词打扰 */
   $('#btnRuby').onclick = () => {
     noRuby = !noRuby;
     paintRuby();
     DB.set('noRuby', noRuby).catch(()=>{});
     /* 藏起 rt 之后行高可能跟着变一点点，顺手把当前句钉回去 */
     pinCur();
-    toast(noRuby ? '注音已关：整首都不显示假名' : '注音已显示');
   };
 
   /* 已学会：播放页点徽章切换，歌单里点行尾徽章也能切（那里 stopPropagation，不会误开歌） */
