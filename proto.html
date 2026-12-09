@@ -134,11 +134,12 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
 .qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字）；
-   关着 = .off（很浅的灰底 + 灰框 + 更灰的字）。边框一直是 1px，开关两态盒子大小完全一样，切换时不抖。
+/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
+   关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
+   虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
    字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮；
    底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档 */
-.tbtn.off{color:#8A857E;border-color:#DDD8CB;background:#F5F3ED}
+.tbtn.off{color:#8A857E;border:1px dashed #D3CDBE;background:#F5F3ED}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
