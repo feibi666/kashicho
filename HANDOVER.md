@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-09 晚 · 对应提交 `f147a32`（仅 `proto.html`，未发版）· 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-09 深夜 · 对应提交 `03f8652`（仅 `proto.html`，未发版）· 线上 `SHELL v37` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -550,9 +550,42 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 
 **⑤ 全曲注音一键开关。** `#btnRuby`（`あ`）挂在**进度条那行右端**——工具行已经塞满，塞进去必然横向滚动把「调」挤出屏幕。关掉只是给 `<body>` 加 `.noruby`，CSS `body.noruby .line rt{display:none}`：不重新分词、行距/正文/释义一律不动，纯粹「看不见假名」，用来验证能不能无注音唱下来。状态存 `noRuby`，下次打开接着上次。
 
-**⑥ 多行选段循环（未实现，方案已定）**：单句循环的 `loopOn/loopIdx` 扩成 `abA/abB`，终点 `lines[abB+1].t`（B 是末句用 `au.duration`）；入口用「单句」长按进选区，点两下选两端，按钮显示 `A-B`；区间临时、不落盘。细节待用户拍板。
+**⑥ 多行选段循环（当时未实现，现已落地，见 §5.19）**：单句循环的 `loopOn/loopIdx` 扩成 `abA/abB`，终点 `lines[abB+1].t`（B 是末句用 `au.duration`）；入口最初设想「单句」长按，最终按用户要求改成**独立按钮** `#btnAb` 放在「单句」右边，点两句选两端，按钮显示 `A-B`；区间临时、不落盘。另注：①（时长与徽章同排）已被 §5.19 返工，别照这节去改歌单行。
 
 **无头验证的坑**：`?demo-noengine` 在 `--headless=new` 下 IIFE 会卡在 IndexedDB 的 await 上，`runDemo()` 根本不跑；且 rAF 不推进，`startCenterAnim` 会停在 `animId≠0` 且 `scrollTop=0`。要量布局得另写外层页 `iframe` + `w.eval('runDemo()')` + `centerCur(true)` 强制瞬时，并**在沙箱外**跑 Edge（沙箱内静默无输出）。
+
+---
+
+### 5.19 歌单行返工、点三角即跟随、工具行拆两行、A-B 选段（2026-12-09 深夜，`03f8652`）
+
+§5.18 的①被用户打回：把时长和徽章塞进行尾那一列之后，**长歌名真的被挤成「…」了**。这一轮是它的修正版，另外落了 §5.18 里只出了方案的选段循环。
+
+**① 歌单行重排。** `.song .ti` 现在是 `flex` 行：`[歌名 .tt][✓会][词]`，`.tt` 用 `flex:0 1 auto`（**按内容宽度排、放不下才缩**），徽章 `flex:none` 永远不参与压缩。副标题行 `.ar` 回到 `[歌手][总时长]`。要点：
+
+- 「✓ 已学会」→「**✓会**」，省一半宽度。
+- 别把 `.tt` 改回 `flex:1`：那样徽章会被甩到最右边，虽然标题宽度一样，但读起来是「歌名 …… [✓会]」，跟单独一列没区别。
+- 实测（无头，注入假数据）：390 宽标题 288px、320 宽 218px 都不省略；超长标题（90 多字）才出「…」，且徽章仍在同一行可见，`.songlist` 无横向溢出。
+
+**② 点行首三角 = 「我要听这句」。** `seekToLine()` 里补 `follow = true`（并清掉待执行的 `centerTimer`），于是手动滑走、`fab` 挂着的情况下点三角，高亮换过去的同时会自动滚到正中，不用再点「回到当前句」。实测：`follow` false → 点第 7 句 → `follow` true、`fab` 自动隐藏、瞬时居中后当前句顶端 `309`（= 682/2 − 64/2），与常规居中位置完全一致。
+
+**③ 工具行拆成两行。** 上排 `全注 译 音 词 轴`，下排 `1× 单句 选段 调轴 模式 调`。
+
+- 「全注」就是原来的 `#btnRuby`（`あ`），从进度条那行搬过来，改成 `.tbtn.wide`（`width:auto`，30px 装不下两个字）；关掉时仍是 `.off` 删除线 + 灰底。
+- `.tools` 去掉了 `padding-bottom`，改由 `.tools.last` 提供 `safe-b + 8`；`fitTools()` 改成 `querySelectorAll('.tools')` **逐行**判定是否挂 `.cramp`。
+- `#modeMenu` / `#keyMenu` 的 `bottom` 从 `safe-b + 44` 抬到 `+76`，否则会盖住上面那一行。实测菜单底边 768、上排顶边 778，留 10px。
+- 两行加起来在 320 宽仍不溢出（内容右端 297），**以后再加按钮先量这一行**。
+
+**④ 模式按钮写全称。** `MODE_SHORT` 删掉，`paintMode()` 直接用 `MODE_TXT`：`列表循环 / 单曲循环 / 随机播放`。原来的「单曲」和旁边的「单句」摆在一起，语义直接打架。
+
+**⑤ A-B 选段循环（`#btnAb`，在「单句」右边）。** 状态是 `abOn / abPick / abA / abB`，**纯临时、不落盘、换歌即失效**（`openSong` 里 `abReset()`）。
+
+- 入口：点「选段」→ 按钮变 `选A`，点一句歌词记 A（**此期间点歌词只设端点，不展开译文**，`onLineTap` 里先判 `abPick`）→ 再点一句记 B（点在 A 上面自动对调）→ `abPick=false`，按钮变 `A-B`、`seekToLine(A, true)` 立刻开播。
+- 区间：`abRange()` = `{ s: lines[A].t, e: lines[B+1] ? lines[B+1].t : au.duration }`，`abCheck()` 在 `tick` / `timeupdate` / `ended` 三处兜（后台 rAF 停摆时靠 `timeupdate`，收在歌尾时靠 `ended` 免得被 `playNext` 切走）。
+- 视觉：`.line.ab` 铺 `#F5F1E6` + 左端 3px 竖条（`::after`）；当前句仍是 accent 蓝底 + `::before` 竖条，`.line.ab.cur` 把 `::after` 关掉，两层不打架。
+- 与「单句」互斥：开一边自动关另一边。
+- 实测：A=1、B=4 → `range {9,45}`、4 行带底纹、`curIdx` 跳到 1；点「单句」后 `abOn=false`、底纹清零；再点「选段」重选正常；再点一次 → 全部清空、按钮回「选段」。
+
+**无头复验（沿用 §5.18 那套）**：外层页 `iframe` + `await w.eval('runDemo()')` + `centerCur(true)`，Edge 在沙箱外跑；rAF 不推进，需要量「动画走完」的位置时先 `stopCenterAnim()` 再 `centerCur(true)`。
 
 ---
 
@@ -902,3 +935,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `fd70994` | **「调」标记 + 纯英文歌词行**（只改 proto）：工具行最右加 `#btnKey`（`#keyMenu` 九档 `-4…+4`，按歌存 `key:<名>`，备份新增 `keys` 桶）；`.tools.cramp` + `fitTools()` 防窄屏裁掉最右按钮。`parseLyrics()` 不再把纯英文行当成上一句译文（判据：有 A-Z、无假名、无汉字），LRC 分支共用 `jpLike()`。**不移调**，理由与将来若要接 DSP 的三条路见 §5.17 |
 | `50e3168` | **正式版上线**（`SHELL v37`）：`fd70994` 同步进 `index.html`。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上核对 `id="btnKey"` / `function isLatinLine` / `function fitTools` / `id="keyMenu"` 均命中、`<title>肥嘟嘟音乐</title>`、`sw.js` 为 `kashicho-shell-v37`，`index.html` 与 `sw.js` 的 MD5 与本地逐字节一致 |
 | `f147a32` | **五条使用反馈**（只改 proto，未发版）：歌单时长挪到行尾与两个徽章同排；歌词上下各留半屏让首末句也居中，切译文关过渡并瞬时回中（`progTop` 兜晚到的 scroll 事件）；`rubyHtml()` 收口「全假名不注音 / 读音与原文相同不注音」；手动注音保留任意标注（`cleanNote` + `force`）；新增 `#btnRuby` 一键隐藏全曲 rt。详见 §5.18 |
+| `03f8652` | **歌单行返工 + 工具行拆两行 + A-B 选段**（只改 proto，未发版）：徽章改为「✓会 / 词」紧跟歌名同一行（`.tt` `flex:0 1 auto`），长歌名不再被挤没，时长回副标题行；点行首三角自动恢复 `follow` 并滚到正中；`.tools` 拆两行（上排 `全注 译 音 词 轴`、下排 `1× 单句 选段 调轴 模式 调`），`fitTools()` 逐行判 `.cramp`，两个浮层菜单 `bottom` 抬到 `+76`；模式按钮显示全称；新增 `#btnAb` 选段循环（`abA/abB`，tick/timeupdate/ended 三处兜，与单句互斥、不落盘）。详见 §5.19 |
