@@ -112,14 +112,14 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    --art 默认全透明，没有封面时这一层不显示任何东西 */
 body{--art:rgba(241,231,208,0);
   background:
-    radial-gradient(78% 46% at 20% -8%,#FFFFFF 0,transparent 58%),
-    radial-gradient(72% 34% at 88% 4%,#FFF8E9 0,transparent 62%),
-    radial-gradient(130% 52% at 50% 114%,#F1E7D0 0,transparent 64%),
-    #FBFAF7}
+    radial-gradient(70% 42% at 18% -10%,#FFFFFF 0,rgba(255,255,255,0) 60%),
+    radial-gradient(66% 32% at 92% 2%,#FFF4DC 0,rgba(255,244,220,0) 62%),
+    radial-gradient(140% 58% at 50% 112%,#EADFC2 0,rgba(234,223,194,0) 66%),
+    #FBF8F1}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background-color:var(--art);transition:background-color .7s ease;
-  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 14%,rgba(0,0,0,.35) 56%,#000 100%);
-  mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 14%,rgba(0,0,0,.35) 56%,#000 100%)}
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%);
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%)}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
 /* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
    歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
@@ -2069,7 +2069,7 @@ async function ncmAsPlayable(file, name){
 /* ================= 环境自检（只在原型里） ================= */
 /* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
    不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
-const BUILD = '12-11 00:52';
+const BUILD = '12-11 01:12';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
@@ -3933,44 +3933,59 @@ function hsl2rgb(h, s, l){
   };
   return [f(0), f(8), f(4)];
 }
-/* 没有封面色就清掉变量 —— 回到默认那张暖纸 */
+/* 没有封面色就清掉变量 —— 回到默认那张暖纸。
+   原来 S 只在 .10–.38、L .86、alpha .58，手机上看着和暖纸没区别，等于白做；
+   现在放宽到 .20–.58 / L .82 / alpha .78：仍然是一层淡色，但色相能认出来了。
+   墨色一律不动，--fg 在 L .82 的底上仍有 9:1 以上，歌词和注音的对比度不受影响。 */
 function setArt(rgb){
   const b = document.body;
   if(!rgb){ b.style.removeProperty('--art'); return; }
   const hsl = rgb2hsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-  const s = Math.max(.10, Math.min(.38, hsl[1] * .75));
-  const c = hsl2rgb(hsl[0], s, .86).map(v => Math.round(v * 255));
-  b.style.setProperty('--art', 'rgba(' + c.join(',') + ',.58)');
+  const s = Math.max(.20, Math.min(.58, hsl[1] * .85));
+  const c = hsl2rgb(hsl[0], s, .82).map(v => Math.round(v * 255));
+  b.style.setProperty('--art', 'rgba(' + c.join(',') + ',.78)');
 }
 function artFromCover(url){
   const my = ++artSeq;                 /* 连续切歌时只认最后一次 */
   if(!url){ setArt(null); return; }
-  const im = new Image();
-  im.decoding = 'async';
-  im.onload = () => {
-    if(my !== artSeq) return;
-    let rgb = null;
-    try{
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = 20;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(im, 0, 0, 20, 20);
-      const d = g.getImageData(0, 0, 20, 20).data;
-      let r = 0, gg = 0, bb = 0, w = 0;
-      for(let i = 0; i < d.length; i += 4){
-        if(d[i + 3] < 128) continue;
-        const mx = Math.max(d[i], d[i + 1], d[i + 2]);
-        const mn = Math.min(d[i], d[i + 1], d[i + 2]);
-        const sat = mx ? (mx - mn) / mx : 0;
-        const k = .25 + sat * sat * 2.4;
-        r += d[i] * k; gg += d[i + 1] * k; bb += d[i + 2] * k; w += k;
-      }
-      if(w) rgb = [r / w, gg / w, bb / w];
-    }catch(e){ rgb = null; }
-    setArt(rgb);
+  /* 带 crossOrigin 取一次：远程封面（网易云图床这类 rec.u）通常发 ACAO:*，
+     不戴这个头 canvas 一律被污染，getImageData 必抛，等于远程封面永远取不到色。
+     失败再退回不带 CORS 取一次 —— 那时画得出来但读不到像素，就按「没有封面」处理。
+     取色是旁路：无论成败都不碰 #pCoverImg，封面该显示照显示。 */
+  const grab = (cors) => {
+    const im = new Image();
+    if(cors) im.crossOrigin = 'anonymous';
+    im.decoding = 'async';
+    im.onload = () => {
+      if(my !== artSeq) return;
+      let rgb = null;
+      try{
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 20;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(im, 0, 0, 20, 20);
+        const d = g.getImageData(0, 0, 20, 20).data;
+        let r = 0, gg = 0, bb = 0, w = 0;
+        for(let i = 0; i < d.length; i += 4){
+          if(d[i + 3] < 128) continue;
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+          const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          const sat = mx ? (mx - mn) / mx : 0;
+          const k = .25 + sat * sat * 2.4;
+          r += d[i] * k; gg += d[i + 1] * k; bb += d[i + 2] * k; w += k;
+        }
+        if(w) rgb = [r / w, gg / w, bb / w];
+      }catch(e){ rgb = null; }          /* 被污染 / 图坏了，都当没有封面色 */
+      setArt(rgb);
+    };
+    im.onerror = () => {
+      if(my !== artSeq) return;
+      if(cors) grab(false);             /* 图床不认 ACAO，退回不戴 CORS 再看一眼 */
+      else setArt(null);
+    };
+    im.src = url;
   };
-  im.onerror = () => { if(my === artSeq) setArt(null); };
-  im.src = url;
+  grab(true);
 }
 
 function paintCover(url, name){
