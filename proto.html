@@ -138,8 +138,17 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
    虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
    字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮；
-   底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档 */
-.tbtn.off{color:#8A857E;border:1px dashed #D3CDBE;background:#F5F3ED}
+   底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档。
+   **虚线不能用 border-style:dashed**：段长/间距由浏览器定（≈3px 段 3px 空），CSS 调不了，
+   在 2x/3x 的真机上密集像素一糊就连成实线了。改成内联 SVG 画一圈 stroke-dasharray，
+   段长/间距都由我们说了算（5px 段 / 4px 空）；stroke 加 vector-effect:non-scaling-stroke，
+   盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
+   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
+.tbtn.off{
+  color:#8A857E;border-color:transparent;background-color:#F5F3ED;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-size:100% 100%;
+}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
