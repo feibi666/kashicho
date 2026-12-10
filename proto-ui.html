@@ -210,20 +210,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .line.cur .tk{opacity:.6}
 .line .tk:active{opacity:1;transform:scale(.88)}
 .line .body{flex:1;min-width:0}
-/* 歌词的主次只做一倍差：当前句 21px，邻句维持原型那样的 18.5px —— 学歌要提前
-   看到下一句、上两句，所以邻句既不缩小也不转灰，全行都是 --fg 满墨色。
+/* 歌词的主次只做一倍差：当前句 21px / 字重 500，邻句维持原型那样的 18.5px / 400 ——
+   学歌要提前看到下一句、上两句，所以邻句既不缩小、也不转灰、也不加粗，全行都是
+   --fg 满墨色（`e609eae` 先去掉缩放与转灰，本轮再去掉加粗）。
    做法：**所有行一律按 21px 排版**（折行点、行高都不随「是不是当前句」变化），
    非当前句只用 transform:scale(.88) 把「画多大」收回去，视觉尺寸正好还原成
    原型的 18.5px（21×.88≈18.5）。transform 不参与布局，所以换句时不会有一行
-   变高变矮把整段顶一下，长句也不会因为成为当前句而多折一行。
+   变高变矮把整段顶一下。长句也不会因为字号变化而多折一行。
    ⚠️ 别改成「只给 .line.cur 改 font-size」：那是回流，长句当场多折一行，
    滚动位置、跟随判定、居中动画全会跟着乱（§5.18 就是被这个顶过）。
-   ⚠️ 字重也别只挂在 .cur 上：Noto CJK 的 500 与 400 字宽不同，
-   一样会让临界长度的句子重新折行。所以统一 500，当前句只靠字号 + 底色区分。
+   ⚠️ 当前句的 500 是唯一「会改字宽」的属性：Noto CJK 的 500 比 400 略宽，
+   只影响**长到临界**的句子。真机上如果换句时某句行距跳一下，把这个 500 去掉，
+   当前句仅靠 21px + 底色 + 竖条区分（其余观感几乎不变）。
    注音 rt 是 .55em、释义 ::before 是 .5em，都相对这里，改一处三样一起变 */
-.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:500;color:var(--fg);
+.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:400;color:var(--fg);
   --ncur:.88;transform:scale(var(--ncur));transform-origin:0 50%;transition:transform .18s ease}
-.line.cur .jp{transform:none}
+.line.cur .jp{font-weight:500;transform:none}
 /* 窄屏（≤379，同页头那条断点）整套降一档：21px 在 320 宽会出现
    「一行只剩两个字」的孤字折行（歩き出すよ　この街の向こうへ → 末字单独一行）。
    19px 在 320 宽正好把 14 字的句子收进一行，主次关系照样成立 */
