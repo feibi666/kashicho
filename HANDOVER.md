@@ -3,7 +3,13 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-10 凌晨 · 对应提交 `070546d`（`index.html` 与 `proto.html` 已同步）· 线上 `SHELL v38` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-10 21:50 · 对应提交 `f0639e7` · 线上 `SHELL v38` / `DICT v4` / Worker `?v=13`
+>
+> ⚠️ **proto 领先 index 一个提交**：`f0639e7`（关态虚线改 SVG dasharray）只在 `proto.html` 上，线上 proto 已是新版，
+> `index.html` 还是 v38 的 `border-style:dashed`（真机上会连成实线）。发版时按 §6.1 同步并 bump 到 v39。
+>
+> 🎨 **下一轮已定方向：界面美化，副本实验**（`proto-ui.html`，不动 `proto.html`）。参数与方案见 §14 末节，
+> 用户已选「学 YesPlayMusic」，但**尚未决定**先做 A 还是 A+B+C，也**还没有动手**。
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -26,7 +32,7 @@
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `bfaf8c5`（启动改缓存优先 + 原型页不污染缓存；`SHELL v34`，proto 与 index 只差自检条 4/32） |
+| 当前 HEAD | `f0639e7`（关态虚线改 SVG dasharray）。**proto 领先 index 一个提交**：线上 proto 是新版，`index.html` 还是 v38 原生 dashed（真机会连成实线），发版时要同步并 bump `SHELL v39` |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -70,6 +76,7 @@
 |---|---|---|
 | `index.html` | 全部逻辑，约 3030 行（CSS + HTML + 内联脚本约 2600 行），无框架无构建 | **主要改这个** |
 | `proto.html` | 开发副本，比正式版多一条环境自检条 | 改这个做实验 |
+| `proto-ui.html` | **界面美化专用副本（计划中，尚未创建）**：从 proto 复制出来，改版式只动它，`proto.html` 保持不动。见 §14 末节 | 定稿后把 diff 合并回 proto |
 | `dict-worker.js` | Web Worker：预取词典 + 构建分词器 | 可改，改完要 bump `?v=` |
 | `kuromoji.js` | 分词引擎（307KB，kuromoji 0.1.2 browserify 产物） | **别改** |
 | `dict/*.dat.gz` | IPADIC 词典，12 个分片共 17MB | 别动 |
@@ -620,9 +627,35 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 5.19/5.20 把徽章改成「紧跟歌名」，实测在真机上反而更难扫读，四条都是视觉微调：
 
 - **徽章回右对齐。** `.song .ti .tt` / `.qrow .qi .tt` 从 `flex:0 1 auto` 改成 `flex:1 1 auto`：歌名吃满剩余宽度、自己缩到 `…`，徽章（`flex:none`）因此被顶到行尾、上下永远同一列。**别再改回「紧跟歌名」**，位置会随歌名长短乱跳。
-- **关态去掉删除线。** `.tbtn.off` 从 `text-decoration:line-through` 改成浅灰框灰底（`border-color:#DDD8CB; background:#F5F3ED; color:#8A857E`）。`.tbtn` 的基础边框一直是 `1px solid transparent`，所以开关两态盒子尺寸完全一样，切换不抖。**关态的字色要比旁边「贴词/取轴」的 `--muted`(#7C7870) 再浅一档**，否则看起来只是普通按钮；底色用 `--surf`/`--line` 实测太淡（几乎看不见框），故写死一档。
+- **关态去掉删除线。** `.tbtn.off` 从 `text-decoration:line-through` 改成浅灰框灰底（`border-color:#DDD8CB; background:#F5F3ED; color:#8A857E`）。`.tbtn` 的基础边框一直是 `1px solid transparent`，所以开关两态盒子尺寸完全一样，切换不抖。**关态的字色要比旁边「贴词/取轴」的 `--muted`(#7C7870) 再浅一档**，否则看起来只是普通按钮；底色用 `--surf`/`--line` 实测太淡（几乎看不见框），故写死一档。**（这条的「虚线」后来在真机上糊成实线，`f0639e7` 改成 SVG dasharray，见 §5.22）**
 - **「全注」开关不再弹 toast**，状态只看按钮本身；`pinCur()` 仍保留（藏 rt 后行高会动一点）。
 - **选段内当前句**：`#DAE7F3` → `#DEEDEC`（偏暖的浅青蓝，亮度贴近暖色带、色相往黄侧偏），真机上一眼能分出「在区间内 + 当前句」；左端暖条 `#D8C9A6` → `#C8A24B`（更醒目，宽度仍 3px、不断口）。四种候选（`#DCEBEC/#E3ECEC/#E6EDE7/#E2EBE9`）做过对照页截图，选了青蓝这档——纯绿的会像「禁用/成功」，纯蓝又回到分不清。
+
+### 5.22 关态虚线在真机上连成实线 → 改用 SVG `dasharray`（2026-12-10，`f0639e7`，未发版）
+
+**现象**：`border:1px dashed` 的「全注/全译」关态框，在真机上看起来是一条实线。
+
+**真因（重要，别再走回头路）**：`border-style:dashed` 的段长和间距由浏览器自己定（Chrome 约 3px 段 / 3px 空），**CSS 没有任何参数能调**。在 2x/3x 屏上，1px 细线落在子像素边界、密集像素一糊就成了实线。这是个「看起来能调、其实完全不可控」的属性。
+
+**改法**：把边框画进 `background-image` 的内联 SVG，段长/间距自己说了算。最终值：
+
+```css
+.tbtn.off{
+  color:#8A857E;border-color:transparent;background-color:#F5F3ED;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-size:100% 100%;
+}
+```
+
+三个必须同时具备的细节，缺一个就不对：
+
+1. **`viewBox` 必须写死数值**（`0 0 34 26`）。背景图里的 SVG 是「无内在尺寸」的，写 `width='100%'` 解析不出来，rect 直接不绘制 —— 表现是「什么框都没有」。
+2. **`preserveAspectRatio='none'` + `background-size:100% 100%`**：按钮宽窄不一（「全注」34px、「全译」34px，但将来两字/三字混排会变），靠拉伸填满盒子。拉伸会把线段也拉变形，所以第 3 条必须加。
+3. **`vector-effect='non-scaling-stroke'`**：线宽和 dash 长度不随拉伸缩放，1px 恒是 1px。
+
+`border-color` 改成 `transparent`、`border-width` 仍是 1px，所以盒子尺寸和开态蓝实线框**逐像素一致**。虚线颜色 `#C9C1AF` 比原实线的 `#DDD8CB` 深一档 —— 1px 虚线段太碎，不加深会糊得看不见。
+
+**验证**：`--force-device-scale-factor=1/2/3` 各截一张。3x 下 5/4 的段与空清清楚楚（15/12 设备像素），1x 下是含蓄的一圈虚线。**结论：任何 1px 级、需要精确控制线型的边框都不要用 `border-style`**（同类的还有 `dotted`、`double`）。
 
 ---
 
@@ -725,6 +758,7 @@ Copy-Item index.html proto.html -Force
 | 拿歌曲 id 去镜像换封面，图全是 404 | `types=pic` 的 `id` 参数要的是**图片 id**，喂歌曲 id 它不查库、直接拼成 `.../<歌曲id>.jpg` 返回（`1822869564.jpg` 实测 404）。要么先 `types=search` 按歌名搜、**按 id 对上那条**再取它的 `pic_id`，要么用官方 `api/song/detail` 拿 `album.picUrl`（但那个不返 CORS 头、也不认 `callback`，静态页读不到） |
 | 封面解析出来是偏移的乱码（flac） | `p += rd()` 这种复合赋值会**先读 p 的旧值**再算右值，rd 自己走的 4 字节白丢了。要写成 `const n = rd(); p += n;` |
 | 无头截图量 390px 尺寸不对 | 除了 `--window-size` 不可靠（§8.3），**无头 Edge 里 `?demo` 也常常没跑到**：`/json/list` 里第一个 page 不一定是你的页。可靠做法是 CDP 连上任意 page target → `Page.navigate` 到目标 URL → `Emulation.setDeviceMetricsOverride(390×844, dsf 2, mobile)` |
+| 1px 虚线框在真机上连成实线 | `border-style:dashed` 的段长/间距由浏览器写死（≈3px/3px），CSS 无参数可调，2x/3x 屏上糊成一条。改 SVG `stroke-dasharray`，见 §5.22。**`dotted`/`double` 同理，别再靠 `border-style` 做线型** |
 
 ---
 
@@ -923,6 +957,46 @@ python -m http.server 8765 --bind 127.0.0.1
 3. **歌词导出为 `.lrc`**（带假名/译文的扩展格式），方便导入其他播放器
 4. **Capacitor 加壳 + 原生前台服务** —— 只有这个能根治媒体通知常驻，工程量大
 
+### 界面美化：YesPlayMusic 参数提炼（下一轮方向，**尚未动手**）
+
+用户 2026-12-10 说「现在的界面有点朴素，想美化」，并选了参考 **YesPlayMusic**。
+
+**看过的两个项目，结论先说**
+
+- `YUCLing/open-orpheus`（MIT）：**没有可借鉴的美化内容**。它是网易云官方网页客户端的 Electron 外壳，全局样式就是 shadcn-svelte 默认主题，好看的部分来自网易云皮肤图片。不用再读。
+- `qier222/YesPlayMusic`：**有价值，但只提参数不抄代码**。它主线已改成 Flutter（Dart）重写版，**许可证 GPL-3.0**，代码结构不能进我们的 MIT 项目。读过的文件：`lib/theme.dart`、`lib/ui/tags.dart`、`lib/ui/buttons.dart`、`lib/pages/lyrics_geometry.dart`（约 30KB ≈ 8k token）。
+
+**可搬的参数（7 条）**
+
+1. **调色板按角色分层**：`ground`/`surface`/`raised`(按钮、输入框)/`hover`/`line`/`ink`/`muted`/`faint`/`floating`(浮层)/`accent`。我们现在只有 bg/fg/muted/faint/line/surf —— **缺「浮层面」和「按钮面」两层**，所以工具行、选段面板、菜单全堆在同一平面上，出不了层次。
+2. **主色只作强调**：正文永远是 `ink`。我们的 `#185FA5` 现在被用在徽章、注音、按钮、高亮四处，**用得太散**。
+3. **半透明层按底色解方程**（`glass()`）：算出让叠加结果恰好等于目标色的最小透明度。我们的 `--surf`/`#F0EDE5` 是写死实色，将来若上封面背景会显脏。
+4. **按钮三档**：48/40/32 高，字号 18/18/13，左右内边距 20/20/16；按下 `scale(0.95)`、120ms。我们只有 `:active{opacity}`，手感差一截。
+5. **徽章 / 标签两套规范**：Badge 高 20、圆角 6、内边距 6、字号 11、字重 600；Tag 高 28 胶囊、墨色 8% 底。我们的徽章 10px / 圆角 4 / 1px 描边 —— **偏小偏硬，而且用描边不用填充**。
+6. **歌词靠字号差建立主次（最关键）**：当前句 40pt，其余 ×0.55（≈22pt），译文 18pt 再 ×0.8，行距 34；**所有行都按 40pt 排版、只是绘制时缩放**，所以换行不重排。我们正好相反：全部 18.5px 等大，只用一块浅蓝底表示当前句 —— **这就是「朴素」的根本原因：只有颜色差，没有尺度差**。
+7. **中文/日文小字重封顶 600**：iOS 苹方最粗只到 Semibold，请求 700 会伪粗，13–16pt 汉字糊成一团。
+
+**四档落地方案（按性价比）**
+
+- **A 歌词主次**（小改动、收益最大）：当前句 21px / 字重 500，邻句 ×0.72 降到 `--muted`，歌词区上下加 24px 渐隐遮罩。
+- **B 歌单行**（中等）：44px 封面缩略图（无封面用歌名首字占位块），按下叠 6% 墨色；**分隔线改成从文字左缘内缩的短线**（列表高级感几乎全靠这个细节）。
+- **C 按钮/徽章统一**（小，纯 CSS 常量）：三档高度 + 按下 `scale(.96)` + 徽章改 20px 高 / 圆角 6 / 填充式。
+- **D 浮层质感**（中等）：选段 / 调轴 / 模式菜单改半透明 + 背景模糊 + 12px 圆角。
+
+建议 **A + B 先做**（一屏差别最明显），C 顺手（都是常量），D 下一轮。
+
+**副本实验策略（用户 2026-12-10 明确要求）**
+
+> 「可以不改当前这一版吗？另外复制一份来修改」
+
+- 复制 `proto.html` → **`proto-ui.html`**，改动只落新文件。`proto.html`、`index.html`、`sw.js` 的 `SHELL`（现 v38）全部不动。
+- 线上地址 `https://feibi666.github.io/kashicho/proto-ui.html`，与 proto 同目录并列，真机可来回切着比。不满意直接删文件，零成本。
+- 定稿后再把 diff 合并回 `proto.html`，走原发版流程。**别直接在 proto-ui 上发版。**
+- **耦合点一（必须是共享的）**：同源同库名 `kashicho` → 两个页面共用歌单、词典、设置、`key:<歌名>`。好处是不用重新导歌；代价是一边改坏词典另一边也坏。**决定：先共享，不隔离。**
+- **耦合点二（要确认）**：SW 作用域覆盖整个 `/kashicho/`，`proto-ui.html` 也在内。proto 现在改完即时生效说明导航请求不是死缓存，proto-ui 同理；动手前用一行确认 `sw.js` 的 fetch 分支即可，别拿真机赌。
+
+**待用户回答**：只做 A 给他看一屏，还是 A + B + C 一起上。
+
 ---
 
 ## 15. 版本编年（找回归点时用）
@@ -976,3 +1050,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `f6c392b` | **播放列表行返工 + 全注/全译统一 + 撤读音例外 + 三处改名 + 选段叠色**（只改 proto，未发版）：`renderQueue()` 是独立模板，此前徽章是 `.qt` 兄弟、垂直居中在歌名与歌手之间且文案只有 `✓`，改成 `[歌名][✓会][词]`；`paintTr()` 与 `paintRuby()` 共用一套状态（开 `.act` / 关 `.off` 划一道但不淡显），四个两字按钮统一 `.tbtn.wide` + 12px；删 `#btnDic`「音」及其面板（`applyDict`/`rec.dict` 保留）；词→贴词、轴→取轴、调→音调；`.line.ab.cur` 改 `#DAE7F3` + 暖条不断。详见 §5.20 |
 | `b6a6270` | **徽章回右对齐 + 关态灰框 + 全注静默 + 选段混色再调**（只改 proto，未发版）：`.ti .tt` / `.qi .tt` 从 `flex:0 1 auto` 回 `flex:1 1 auto`，徽章（`flex:none`）钉回行尾同一列，长歌名照旧缩到 `…`；`.tbtn.off` 去掉删除线，改 1px **虚线**灰框 + 浅灰底 + 比 `--muted` 浅一档的灰字（`1px dashed #D3CDBE / #F5F3ED / #8A857E`，盒子尺寸与 `.act` 完全一致）；`#btnRuby` 的 toast 撤掉；`.line.ab.cur` `#DAE7F3` → `#DEEDEC`（偏暖浅青蓝），`.line.ab::after` 暖条 `#D8C9A6` → `#C8A24B` 更醒目。详见 §5.21 |
 | `070546d` | **正式版上线**（`SHELL v38`）：`b6a6270` / `7fd5c73` / `f97424f` 三次 proto 改动同步进 `index.html`（徽章右对齐、关态虚线灰框、全注静默、选段混色与暖条）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上 `index.html` / `proto.html` / `sw.js` 三者 MD5 与本地逐字节一致；正式版 iframe 冒烟：11 行 demo、`.tbtn.off` 实测 `dashed 1px / #F5F3ED / #8A857E`、`.tbtn.act` 实线 + `#E9F1FA`、`.line.ab.cur` = `#DEEDEC`、暖条 `#C8A24B`、无 `#envbar`、零异常 |
+| `f0639e7` | **关态虚线改 SVG `dasharray`**（只改 proto，未发版，线上 proto 已生效）：`border:1px dashed` 在真机上连成实线（段长/间距浏览器写死，CSS 不可调）。改 `background-image` 内联 SVG `<rect>` + `stroke-dasharray='5 4'`，配 `viewBox='0 0 34 26'`、`preserveAspectRatio='none'`、`vector-effect='non-scaling-stroke'`，线色 `#C9C1AF`（比原实线深一档）。`border-color:transparent` 保盒子尺寸。1x/2x/3x 三档截图验收。详见 §5.22 |
