@@ -11,15 +11,27 @@
 <meta name="apple-mobile-web-app-title" content="肥嘟嘟音乐">
 <style>
 :root{
-  /* 面层只分三档，方向跟 MusicFree 一致：**抬升 = 更亮**。
-     --bg   页面底（暖白），所有东西都压在上面
-     --surf 抬升面：按钮 / 缩略图 / 面板 / 底栏（纯白，比页底亮）
-     --surf2 内陷面：输入框底 / 关闭态开关 / 列表按下（比页底暗）
+  /* 面层一共四档，方向跟 MusicFree 一致：**抬升 = 更亮**，遮挡越多越亮越透。
+     --bg      页面底（暖白），所有东西都压在上面
+     --surf2   内陷面：输入框底 / 关闭态开关 / 列表按下（比页底**暗**）
+     --surf    抬升面：按钮 / 缩略图 / 卡片 / 底栏（纯白，比页底亮）
+     --overlay 模态面：抽屉压在页面之上（近不透明白 + 背景模糊），
+               再往上就是 --menu：菜单浮在任意内容上，最透，底下的字只剩影子。
+     四档对应四个「高度」：凹槽 < 页底 < 卡片 < 抽屉 < 菜单。
      原来 --surf 是 #F3F1EA（比页底暗），等于把「卡片」当成「凹槽」用，
-     所以工具行、按钮看着都像贴上去的纸 —— 这里把旧值挪到 --surf2，语义才对齐 */
+     所以工具行、按钮看着都像贴上去的纸 —— 旧值现在归 --surf2，语义才对齐 */
   --bg:#FBFAF7; --surf:#FFFFFF; --surf2:#F3F1EA;
-  --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
+  --overlay:rgba(255,255,255,.94); --menu:rgba(255,255,255,.82);
+  --scrim:rgba(20,18,15,.30);
+  /* 墨色只用这四档，任何地方都不要写裸灰：
+     --fg 正文 / --muted 副标题 / --faint 序号与计数 / --rt 读音与 10px 小字（比 muted 深一档） */
+  --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6; --rt:#6F6A61;
   --line:#E0DCD2; --accent:#185FA5; --accent-soft:#E9F1FA;
+  /* 阴影三档，跟着上面四层面走：贴面 / 小浮片 / 浮层 */
+  --sh1:0 1px 2px rgba(27,26,23,.07);
+  --sh2:0 3px 12px rgba(27,26,23,.08);
+  --sh3:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06);
+  --shup:0 -6px 24px rgba(27,26,23,.10);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -42,7 +54,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 #list h1 span{font-size:11px;color:var(--faint);letter-spacing:0;margin-left:6px}
 /* 窄屏（360/320）标题＋副标题会撑成两行把页头抬高一截，优先保住歌单宽度 */
 @media (max-width:379px){#list h1 span{display:none}}
-.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(27,26,23,.05)}
+.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px;box-shadow:var(--sh1)}
 .pickbtn[disabled]{opacity:.5}
 .songlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--safe-b) + 24px)}
 .song{display:flex;align-items:center;gap:10px;padding:11px 18px;position:relative}
@@ -52,7 +64,11 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    左缘 = 18(padding) + 18(序号) + 10(gap) + 44(封面) + 10(gap) = 100 */
 .song::after{content:"";position:absolute;left:100px;right:18px;bottom:0;height:1px;background:var(--line);pointer-events:none}
 .song:last-child::after{display:none}
-.song .n{flex:none;width:18px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+/* 序号左对齐：它跟列表头「选择音乐文件夹」的框线共用同一条左缘（18px）。
+   原来是 text-align:right，一位数时缩在 30px 处，和上面的框线错开一格，
+   一列数字看着就往右飘。数字只有一位也不跳（tabular-nums + 左缘对齐），
+   滚到 10 以后只是右边多一位，不影响封面与分隔线的位置（100px 不变） */
+.song .n{flex:none;width:18px;text-align:left;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 /* 封面缩略图。没有封面就把歌名首字放进占位块，底色按歌名取一个低饱和色 ——
    不读音频、不占带宽，也能一眼分出一张张卡片，比一片灰块有生气 */
 .song .cv{flex:none;width:44px;height:44px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;
@@ -71,10 +87,12 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 徽章改成「填充式小牌」：20px 高 / 圆角 6 / 无描边 / 浅色实底。
    原来 10px 字 + 1px 描边 + 4px 圆角，扫一列歌时是一串毛边小框，噪音比信息多；
-   实底块边缘干净，两个徽章叠在一起也有分量 */
+   实底块边缘干净，两个徽章叠在一起也有分量。
+   底色取内陷面（--surf2）而不是 accent-soft：徽章是「状态」不是「可点的主操作」，
+   强调色只留给选中态和主按钮，一列里十几个小蓝块会跟当前句的高亮抢注意力 */
 .song .badge{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;
-  font-size:10px;line-height:1;color:var(--accent);background:var(--accent-soft);border:0;border-radius:6px}
-/* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
+  font-size:10px;line-height:1;color:var(--rt);background:var(--surf2);border:0;border-radius:6px}
+/* 已学会：绿色系，和灰色的「词」徽章一眼分得开（绿 = 状态，不是强调色）；点它能切换 */
 .song .badge.lr{color:#2E7D4F;background:#E4F1E9}
 .song .badge.lr:active{background:#D3E9DB}
 .empty{padding:40px 24px;text-align:center;font-size:13px;line-height:1.9;color:var(--muted)}
@@ -120,7 +138,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 播放键是这一屏唯一的「实体按键」：白面 + hairline + 一道极轻的下投影，
    不然纯白圆压在暖白页底上会整块糊掉（surface 比 bg 只亮一点，只靠边框立不住） */
-.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf);box-shadow:0 1px 2px rgba(27,26,23,.07)}
+.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf);box-shadow:var(--sh1)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
 
@@ -148,16 +166,16 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    浮层才像「浮在上面」而不是贴了张贴纸；12px 圆角 + 两层阴影（一层扩散、一层贴边）
    让边缘有一点点厚度。不支持 backdrop-filter 的老浏览器退回 82% 白底，照样看得清 */
 .modemenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;min-width:118px;z-index:30;
-  background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  background:var(--menu);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
   border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
-  box-shadow:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06)}
+  box-shadow:var(--sh3)}
 .modemenu button{display:flex;align-items:center;width:100%;height:34px;text-align:left;font-size:12px;padding:0 10px;border-radius:8px;color:var(--fg);white-space:nowrap}
 .modemenu button.on{color:var(--accent);background:var(--accent-soft)}
 /* 调：9 个半音档横排，右端对齐「调」那颗按钮 */
 .keymenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;display:flex;gap:2px;z-index:30;
-  background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  background:var(--menu);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
   border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
-  box-shadow:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06)}
+  box-shadow:var(--sh3)}
 .keymenu button{width:30px;height:30px;font-size:12px;line-height:1;border-radius:8px;color:var(--fg);font-variant-numeric:tabular-nums}
 .keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
 /* 工具行在 360 宽的老机型上很容易贴边：加一档紧凑模式，由 fitTools() 按实测宽度
@@ -200,7 +218,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #shiftPanel .tpr{display:flex;gap:6px}
 /* 三档高度之一：面板内的小按钮 34px（比工具行的 26 高一档、比主操作 38 低一档） */
 #shiftPanel .tpr button{flex:1;height:34px;padding:0;font-size:12px;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
-#shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
+#shiftPanel .tpr button:active{background:var(--surf2);border-color:var(--line)}
 #shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:0}
 
 /* 上下留白由 paintPad() 写成「可视高度的一半」：第一句、最后一句都能滚到正中，
@@ -270,7 +288,12 @@ body.noruby .line rt{display:none}
 .line ruby{ruby-align:center}
 /* .52em → .55em：21px 下注音 11.6px，邻句缩到 .88 后视觉约 10.2px，
    比原型 18.5px 时的 9.6px 略大，320 宽也认得清读音 */
-.line ruby rt{font-size:.55em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
+/* 注音（振り仮名）默认走中性墨，只有当前句的读音保留强调色 ——
+   一屏十一句全是蓝拼音，强调色就被摊平了，蓝色的「选中」感也没了。
+   中性墨用的是 --rt（比 --muted 深一档）：注音只有 11px 左右，
+   --muted 在小字上实测只有 4.2:1，压在浅蓝底上更糊 */
+.line ruby rt{font-size:.55em;color:var(--rt);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
+.line.cur ruby rt{color:var(--accent)}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
    不占正文宽度、不进剪贴板。
    点线标明释义覆盖的范围：是用户选中的整个词（含假名），不是只有汉字 */
@@ -304,17 +327,17 @@ body.nogloss .line.hasgl .jp{line-height:40px}
 .fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);z-index:5;
   display:inline-flex;align-items:center;height:30px;padding:0 13px;font-size:11px;line-height:1;
   border:1px solid var(--line);border-radius:999px;background:var(--surf);color:var(--muted);
-  box-shadow:0 3px 12px rgba(27,26,23,.08)}
+  box-shadow:var(--sh2)}
 
 /* ---------- 歌词录入 ---------- */
 /* D：抽屉也上玻璃质感 —— 白底 94% + 背景模糊 20px，底下的歌词还剩一层很淡的影子，
    抽屉是「盖上来」的而不是「换了一屏」。圆角 20px 收边，配 1px 亮边压住上沿 */
-.sheet{position:absolute;inset:0;background:rgba(20,18,15,.30);display:flex;align-items:flex-end;z-index:30}
+.sheet{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:30}
 .sheet .inner{width:100%;padding:14px 16px calc(var(--safe-b) + 14px);max-height:88%;
   display:flex;flex-direction:column;gap:10px;border-radius:20px 20px 0 0;
-  background:rgba(255,255,255,.94);
+  background:var(--overlay);
   -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
-  box-shadow:0 -1px 0 rgba(255,255,255,.9) inset}
+  box-shadow:0 -1px 0 rgba(255,255,255,.9) inset,var(--shup)}
 .sheet h2{font-size:14px;font-weight:500;margin:0}
 .sheet .hint{font-size:11px;line-height:1.6;color:var(--muted)}
 textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:var(--surf2);color:var(--fg);resize:none;font-family:inherit}
@@ -372,11 +395,16 @@ input[type=text]::placeholder{color:var(--faint)}
 .qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
 .qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.qrow .qb{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
-.qrow .qb.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
+/* 徽章与歌单同一套填充式小牌（20px / 圆角 6 / 无边），这里也去掉描边与强调色：
+   描边小框在 14px 的小行里看着毛，蓝色又和「当前正在播」那条蓝底打架 */
+.qrow .qb{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:10px;line-height:1;
+  color:var(--rt);background:var(--surf2);border:0;border-radius:6px}
+.qrow .qb.lr{color:#2E7D4F;background:#E4F1E9}
+/* 选中一行只靠「浅色底 + 左侧竖条」表达，字色不动 ——
+   整行字变蓝会把歌名、歌手、徽章一起染上强调色，一行里三层蓝，
+   选中的意思反而被稀释。这也是 MusicFree 那条规矩：primary 只做面和条，不做正文 */
 .qrow.on{background:var(--accent-soft)}
-.qrow.on .qn{color:var(--accent)}
-.qrow.on .qi{color:var(--accent)}
+.qrow.on .qn{color:var(--muted)}
 .qrow.on::before{content:"";position:absolute;left:3px;top:10px;bottom:10px;width:2px;background:var(--accent);border-radius:1px}
 
 /* ---------- 遮罩 / toast ---------- */
@@ -403,8 +431,10 @@ input[type=text]::placeholder{color:var(--faint)}
 /* 原文是活用形时补一行「＝字典形」：释义挂字典形，不写清楚会以为标错词了 */
 .wchip .wl{font-size:9px;line-height:1.1;color:var(--faint);white-space:nowrap}
 .wchip .wl:empty{display:none}
-.wchip .wr{font-size:10px;line-height:1.2;color:var(--accent);min-height:12px}
-.wchip:active{background:var(--accent-soft);border-color:var(--accent)}
+/* 词块下面的读音同理走中性墨：一屏 20 个词块全是蓝字，等于没有重点。
+   按下只换成内陷面（--surf2），不再借强调色 —— 按下是「按进去了」，不是「选中了」 */
+.wchip .wr{font-size:10px;line-height:1.2;color:var(--rt);min-height:12px}
+.wchip:active{background:var(--surf2);border-color:var(--line)}
 .wshint{font-size:12px;color:var(--muted);padding:6px 0}
 .wstabs{display:flex;gap:6px;padding:0 0 2px}
 .wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--surf)}
