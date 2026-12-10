@@ -101,6 +101,25 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* ---------- 播放页 ---------- */
 /* ---------- 播放页：歌词在上，控制区整体沉底 ---------- */
 .dock{flex:none;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(27,26,23,.045)}
+
+/* ===== 底色三个候选（默认不生效，body 加 bg1 / bg2 / bg3 才切）=====
+   三个都是「一条从顶到底的坡」：顶上有光、底部沉积，所以底栏不用另外配色。
+   bg1  单向淡坡，工具栏透明融入坡底
+   bg2  双光源（左上白光 + 右上一点暖光 + 底部沉积），工具栏透明
+   bg3  同 bg2 的光，工具栏改乳白毛玻璃托盘 —— 坡底有色，玻璃才透得出东西 */
+body.bg1{background:
+  radial-gradient(118% 34% at 50% -8%,#FFFEFB 0,rgba(255,254,251,0) 58%),
+  linear-gradient(180deg,#FBFAF7 0,#FBFAF7 42%,#F8F3E8 78%,#F4ECDB 100%)}
+body.bg1 .dock{background:transparent;border-top:0;box-shadow:none}
+
+body.bg2,body.bg3{background:
+  radial-gradient(78% 46% at 20% -8%,#FFFFFF 0,rgba(255,255,255,0) 58%),
+  radial-gradient(72% 34% at 88% 4%,#FFF8E9 0,rgba(255,248,233,0) 62%),
+  radial-gradient(130% 52% at 50% 114%,#F1E7D0 0,rgba(241,231,208,0) 64%),
+  #FBFAF7}
+body.bg2 .dock{background:transparent;border-top:0;box-shadow:none}
+body.bg3 .dock{background:rgba(255,255,255,.58);border-top:1px solid rgba(27,26,23,.05);box-shadow:none;
+  -webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
 /* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
    歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
