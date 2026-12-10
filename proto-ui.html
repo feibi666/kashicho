@@ -62,10 +62,14 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
 .song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.song .badge{flex:none;font-size:10px;line-height:1.4;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px;opacity:.85}
+/* 徽章改成「填充式小牌」：20px 高 / 圆角 6 / 无描边 / 浅色实底。
+   原来 10px 字 + 1px 描边 + 4px 圆角，扫一列歌时是一串毛边小框，噪音比信息多；
+   实底块边缘干净，两个徽章叠在一起也有分量 */
+.song .badge{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;
+  font-size:10px;line-height:1;color:var(--accent);background:var(--accent-soft);border:0;border-radius:6px}
 /* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
-.song .badge.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
-.song .badge.lr:active{background:#E4F2E9}
+.song .badge.lr{color:#2E7D4F;background:#E4F1E9}
+.song .badge.lr:active{background:#D3E9DB}
 .empty{padding:40px 24px;text-align:center;font-size:13px;line-height:1.9;color:var(--muted)}
 .emptybtn{margin-top:14px;font-size:13px;padding:7px 16px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);background:var(--accent-soft)}
 
@@ -100,10 +104,12 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 控制行右端：已学会徽章 + 累计时长，排成一行贴右边缘。
    绝对定位而不是塞进 flex 流，否则播放键会被顶偏、不再居中 */
 .pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px}
-/* 已学会：两个状态都常驻、颜色不同（灰 / 绿），右对齐所以换字不会左右跳 */
-.pside .lrn{font-size:10px;line-height:1.5;padding:1px 5px;border:1px solid var(--line);border-radius:999px;
-  color:var(--faint);background:transparent;white-space:nowrap;text-align:center;transition:color .12s,border-color .12s,background .12s}
-.pside .lrn.on{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3}
+/* 已学会：两个状态都常驻、只有底色/字色变（灰底 / 绿底），右对齐所以换字不会左右跳。
+   跟歌单里的徽章同一套尺寸：20px 高、圆角 6、填充式 */
+.pside .lrn{display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:10px;line-height:1;
+  border:0;border-radius:6px;color:var(--faint);background:rgba(27,26,23,.05);
+  white-space:nowrap;text-align:center;transition:color .12s,background .12s,transform .1s ease}
+.pside .lrn.on{color:#2E7D4F;background:#E4F1E9}
 .pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
@@ -120,18 +126,30 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 两字按钮（全注 / 全译 / 贴词 / 取轴）：字号跟旁边一样是 12px，
    撑宽只为装下两个字，高度/圆角/边框都跟单字按钮一致 */
 .tbtn.wide{width:auto;min-width:30px;padding:0 5px}
-.pill{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap;flex:none}
+/* 三档高度之二：工具行里的胶囊跟 .tbtn 统一到 26px，一行里高矮不齐最扎眼。
+   圆角仍给 999px —— pill 是「胶囊」、tbtn 是「方角小键」，两种形状在语义上分开 */
+.pill{flex:none;height:26px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap}
 .pill.act{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .modewrap{position:relative;flex:none}
 .modewrap .car{font-size:9px;margin-left:3px;opacity:.7}
 /* 菜单挂在 #player 上而不是按钮里：工具行有 overflow-x，绝对定位的子元素会被裁掉。
    底边按「两行工具行 + 一点空隙」算，不然会盖住上面那一行 */
-.modemenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
-.modemenu button{display:block;width:100%;text-align:left;font-size:12px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
+/* D 浮层质感：白底 82% + 背景模糊，底下的歌词/控制区透出来一点，
+   浮层才像「浮在上面」而不是贴了张贴纸；12px 圆角 + 两层阴影（一层扩散、一层贴边）
+   让边缘有一点点厚度。不支持 backdrop-filter 的老浏览器退回 82% 白底，照样看得清 */
+.modemenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;min-width:118px;z-index:30;
+  background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
+  box-shadow:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06)}
+.modemenu button{display:flex;align-items:center;width:100%;height:34px;text-align:left;font-size:12px;padding:0 10px;border-radius:8px;color:var(--fg);white-space:nowrap}
 .modemenu button.on{color:var(--accent);background:var(--accent-soft)}
 /* 调：9 个半音档横排，右端对齐「调」那颗按钮 */
-.keymenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
-.keymenu button{width:30px;height:28px;font-size:12px;line-height:1;border-radius:6px;color:var(--fg);font-variant-numeric:tabular-nums}
+.keymenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;display:flex;gap:2px;z-index:30;
+  background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
+  box-shadow:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06)}
+.keymenu button{width:30px;height:30px;font-size:12px;line-height:1;border-radius:8px;color:var(--fg);font-variant-numeric:tabular-nums}
 .keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
 /* 工具行在 360 宽的老机型上很容易贴边：加一档紧凑模式，由 fitTools() 按实测宽度
    逐行挂上（宽屏上不会触发，视觉不变） */
@@ -143,7 +161,9 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
-.qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 计数小标签贴住进度条（20px 高），不并进 26px 那档，否则会把 seekwrap 顶高 6px */
+.qbtn{flex:none;height:20px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
    关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
    虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
@@ -169,9 +189,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 #shiftPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
 #shiftPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
 #shiftPanel .tpr{display:flex;gap:6px}
-#shiftPanel .tpr button{flex:1;font-size:12px;padding:9px 0;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 三档高度之一：面板内的小按钮 34px（比工具行的 26 高一档、比主操作 38 低一档） */
+#shiftPanel .tpr button{flex:1;height:34px;padding:0;font-size:12px;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
 #shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
-#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:7px 0}
+#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:0}
 
 /* 上下留白由 paintPad() 写成「可视高度的一半」：第一句、最后一句都能滚到正中，
    高亮才永远是同一个高度。CSS 这里只是没算出来之前的兜底值。
@@ -189,24 +210,27 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .line.cur .tk{opacity:.6}
 .line .tk:active{opacity:1;transform:scale(.88)}
 .line .body{flex:1;min-width:0}
-/* 歌词靠「尺度差」建立主次，不只靠一层底色 —— 原来全部 18.5px 等大、
-   只有当前句多一块浅蓝底，看着就是「朴素」。
-   做法：**所有行一律按 21px 排版**（换行点、行高都不随「是不是当前句」变化），
-   非当前句用 transform 缩到 .78。transform 不参与布局，所以换句时
-   不会有一行变高变矮把整段顶一下，长句也不会因为成为当前句而多折一行。
+/* 歌词的主次只做一倍差：当前句 21px，邻句维持原型那样的 18.5px —— 学歌要提前
+   看到下一句、上两句，所以邻句既不缩小也不转灰，全行都是 --fg 满墨色。
+   做法：**所有行一律按 21px 排版**（折行点、行高都不随「是不是当前句」变化），
+   非当前句只用 transform:scale(.88) 把「画多大」收回去，视觉尺寸正好还原成
+   原型的 18.5px（21×.88≈18.5）。transform 不参与布局，所以换句时不会有一行
+   变高变矮把整段顶一下，长句也不会因为成为当前句而多折一行。
    ⚠️ 别改成「只给 .line.cur 改 font-size」：那是回流，长句当场多折一行，
    滚动位置、跟随判定、居中动画全会跟着乱（§5.18 就是被这个顶过）。
    ⚠️ 字重也别只挂在 .cur 上：Noto CJK 的 500 与 400 字宽不同，
-   一样会让临界长度的句子重新折行。所以统一 500，当前句只靠字号 + 颜色区分。
+   一样会让临界长度的句子重新折行。所以统一 500，当前句只靠字号 + 底色区分。
    注音 rt 是 .55em、释义 ::before 是 .5em，都相对这里，改一处三样一起变 */
-.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:500;color:var(--muted);
-  transform:scale(.78);transform-origin:0 50%;transition:transform .18s ease,color .18s ease}
-.line.cur .jp{color:var(--fg);transform:none}
+.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:500;color:var(--fg);
+  --ncur:.88;transform:scale(var(--ncur));transform-origin:0 50%;transition:transform .18s ease}
+.line.cur .jp{transform:none}
 /* 窄屏（≤379，同页头那条断点）整套降一档：21px 在 320 宽会出现
    「一行只剩两个字」的孤字折行（歩き出すよ　この街の向こうへ → 末字单独一行）。
    19px 在 320 宽正好把 14 字的句子收进一行，主次关系照样成立 */
 @media (max-width:379px){
-  .line .jp{font-size:19px;line-height:36px}
+  /* 窄屏布局降到 19px 防孤字，邻句缩得轻一点（.95 → 视觉 18px），
+     跟宽屏一样保持「邻句就是原型那个大小」 */
+  .line .jp{font-size:19px;line-height:36px;--ncur:.95}
   .line.hasgl .jp{line-height:48px}
   body.nogloss .line.hasgl .jp{line-height:36px}
   .line .tk{margin-top:10px}
@@ -233,8 +257,8 @@ body.noruby .line rt{display:none}
 .line.ab.cur{background:#DEEDEC}
 .line.ab.cur::before{display:none}
 .line ruby{ruby-align:center}
-/* .52em → .55em：邻句整体缩到 .78，注音跟着变成 9px 左右，
-   再按原来的比例就偏小了（汉字还认得出、读音认不出） */
+/* .52em → .55em：21px 下注音 11.6px，邻句缩到 .88 后视觉约 10.2px，
+   比原型 18.5px 时的 9.6px 略大，320 宽也认得清读音 */
 .line ruby rt{font-size:.55em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
    不占正文宽度、不进剪贴板。
@@ -265,11 +289,21 @@ body.nogloss .line .hg::before{display:none}
 body.nogloss .line .hg::after{display:none}
 body.nogloss .line.hasgl .jp{line-height:40px}
 
-.fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);font-size:11px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);z-index:5;box-shadow:0 3px 12px rgba(27,26,23,.08)}
+/* 浮在歌词上的「回到当前句」：30px 高，跟工具行同一档手感 */
+.fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);z-index:5;
+  display:inline-flex;align-items:center;height:30px;padding:0 13px;font-size:11px;line-height:1;
+  border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);
+  box-shadow:0 3px 12px rgba(27,26,23,.08)}
 
 /* ---------- 歌词录入 ---------- */
-.sheet{position:absolute;inset:0;background:rgba(20,18,15,.34);display:flex;align-items:flex-end;z-index:30}
-.sheet .inner{background:var(--bg);width:100%;border-radius:16px 16px 0 0;padding:14px 16px calc(var(--safe-b) + 14px);display:flex;flex-direction:column;gap:10px;max-height:88%}
+/* D：抽屉也上玻璃质感 —— 白底 94% + 背景模糊 20px，底下的歌词还剩一层很淡的影子，
+   抽屉是「盖上来」的而不是「换了一屏」。圆角 20px 收边，配 1px 亮边压住上沿 */
+.sheet{position:absolute;inset:0;background:rgba(20,18,15,.30);display:flex;align-items:flex-end;z-index:30}
+.sheet .inner{width:100%;padding:14px 16px calc(var(--safe-b) + 14px);max-height:88%;
+  display:flex;flex-direction:column;gap:10px;border-radius:20px 20px 0 0;
+  background:rgba(251,250,247,.94);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:0 -1px 0 rgba(255,255,255,.9) inset}
 .sheet h2{font-size:14px;font-weight:500;margin:0}
 .sheet .hint{font-size:11px;line-height:1.6;color:var(--muted)}
 textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:#fff;color:var(--fg);resize:none;font-family:inherit}
@@ -277,8 +311,19 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padd
 input[type=text]::placeholder{color:var(--faint)}
 .sheet .row{display:flex;align-items:center;gap:10px}
 .sheet .row .sp{flex:1}
-.btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
+/* 三档高度之三：面板里的主操作统一 38px（比工具行的 26px 高一档，手指更容易落准）。
+   高度写死而不是靠 padding 撑 —— 中英文、有无图标时高度才不会各差 1~2px */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;
+  font-size:13px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* 按下反馈统一：只缩到 .96，不换底色 —— 换底色会让整块「翻白」，
+   缩一下更像手指按在玻璃上。transform 不参与布局，按钮不会把邻居推走 */
+.tbtn,.pill,.qbtn,.btn,.song .badge,.pside .lrn,.fab,.modemenu button,.keymenu button,
+#shiftPanel .tpr button,.pickbtn,.hact,.emptybtn{transition:transform .1s ease}
+.tbtn:active,.pill:active,.qbtn:active,.btn:active,.song .badge:active,.pside .lrn:active,
+.fab:active,.modemenu button:active,.keymenu button:active,
+#shiftPanel .tpr button:active,.pickbtn:active,.hact:active,.emptybtn:active{transform:scale(.96)}
 
 /* ---------- 封面面板里的大图预览 ---------- */
 /* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的。
