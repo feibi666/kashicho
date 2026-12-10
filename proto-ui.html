@@ -440,6 +440,8 @@ input[type=text]::placeholder{color:var(--faint)}
 #envbar .bad{color:#B3261E}
 #envbar .l2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
+#envbar .bv{margin-left:auto;align-self:center;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+#envbar .bv b{color:var(--rt);font-weight:500}
 .envrow{display:flex;gap:8px;align-items:center}
 
 /* ---------- 查词浮层 ---------- */
@@ -2063,6 +2065,9 @@ async function ncmAsPlayable(file, name){
 }
 
 /* ================= 环境自检（只在原型里） ================= */
+/* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
+   不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
+const BUILD = '12-11 00:42';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
@@ -2082,13 +2087,14 @@ function renderEnv(){
     '<div class="l2">' +
       '<button id="envCopy">复制诊断信息</button>' +
       '<button id="envDemo">看排版 demo</button>' +
+      '<span class="bv">版 <b>' + BUILD + '</b></span>' +
     '</div>' +
     (env.hasDir ? '' :
       '<div class="l2" style="margin-top:6px"><span class="bad">选文件夹要 Chrome 132 以上（安卓）。要么升级 Chrome，要么下面走临时选歌。</span></div>');
 
   $('#envCopy').onclick = () => copyText(
     'UA: ' + navigator.userAgent + '\nChrome: ' + env.ver + '\nshowDirectoryPicker: ' + env.hasDir +
-    '\nstandalone: ' + env.standalone + '\nurl: ' + location.href,
+    '\nstandalone: ' + env.standalone + '\nbuild: ' + BUILD + '\nurl: ' + location.href,
     '诊断信息');
 
   $('#envDemo').onclick = () => { location.href = './proto-ui.html?demo'; };
