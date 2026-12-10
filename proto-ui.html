@@ -442,6 +442,8 @@ input[type=text]::placeholder{color:var(--faint)}
 #envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
 #envbar .bv{margin-left:auto;align-self:center;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 #envbar .bv b{color:var(--rt);font-weight:500}
+#envbar .l3{margin-top:5px;font-size:10.5px;line-height:1.5;color:var(--rt);font-variant-numeric:tabular-nums;word-break:break-all}
+#envbar .l3 b{color:var(--fg);font-weight:500}
 .envrow{display:flex;gap:8px;align-items:center}
 
 /* ---------- 查词浮层 ---------- */
@@ -2067,13 +2069,36 @@ async function ncmAsPlayable(file, name){
 /* ================= 环境自检（只在原型里） ================= */
 /* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
    不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
-const BUILD = '12-11 00:42';
+const BUILD = '12-11 00:52';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
   env.ver = m ? +m[1] : 0;
   env.hasDir = !!window.showDirectoryPicker;
   env.standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+/* 渲染自检：手机上说「界面没变」时，先让页面自己交代到底画没画。
+   坡 = body 上数到几层 radial-gradient（应为 3）；玻璃 = 支持 backdrop-filter 吗；
+   遮罩 = body::before 的 mask 生效吗（封面取色层靠它做上淡下浓）；art = 当前封面色，无封面是 alpha 0 */
+function renderCheck(){
+  let bend = 0, glass = false, mask = 'none', art = '', vw = 0, dpr = 0;
+  try{
+    const bs = getComputedStyle(document.body);
+    bend = (bs.backgroundImage.match(/radial-gradient/g) || []).length;
+    art = (bs.getPropertyValue('--art') || '').trim() || '(空)';
+    vw = window.innerWidth; dpr = window.devicePixelRatio || 1;
+    glass = !!(window.CSS && CSS.supports &&
+      (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)')));
+    const pb = getComputedStyle(document.body, '::before');
+    mask = pb.maskImage || pb.webkitMaskImage || 'none';
+    if(mask === 'none' && pb.mask && pb.mask !== 'none') mask = pb.mask;
+  }catch(e){}
+  const ok = (v) => v ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
+  return '<div class="l3">坡 ' + ok(bend >= 3) + '<b>' + bend + '/3</b>' +
+         ' · 玻璃 ' + ok(glass) + ' · 遮罩 ' + ok(mask !== 'none') +
+         ' · art <b>' + art.replace(/\s+/g, '') + '</b>' +
+         ' · ' + vw + '×' + dpr + 'x</div>';
 }
 
 function renderEnv(){
@@ -2084,6 +2109,7 @@ function renderEnv(){
   bar.innerHTML =
     '<div><b>' + verTxt + '</b> · 文件夹直读 ' + dirTxt + ' · 启动方式 ' +
     (env.standalone ? '已安装（主屏图标）' : '浏览器标签') + '</div>' +
+    renderCheck() +
     '<div class="l2">' +
       '<button id="envCopy">复制诊断信息</button>' +
       '<button id="envDemo">看排版 demo</button>' +
@@ -2094,7 +2120,8 @@ function renderEnv(){
 
   $('#envCopy').onclick = () => copyText(
     'UA: ' + navigator.userAgent + '\nChrome: ' + env.ver + '\nshowDirectoryPicker: ' + env.hasDir +
-    '\nstandalone: ' + env.standalone + '\nbuild: ' + BUILD + '\nurl: ' + location.href,
+    '\nstandalone: ' + env.standalone + '\nbuild: ' + BUILD + '\nurl: ' + location.href +
+    '\n' + $('#envbar').querySelector('.l3').textContent,
     '诊断信息');
 
   $('#envDemo').onclick = () => { location.href = './proto-ui.html?demo'; };
@@ -4372,6 +4399,11 @@ async function flushIfAsked(){
   }
   $('#pickDir').onclick = pickDir;
 
+  /* ?tint：把封面色那一层强行铺成明显的蓝，用来分辨「层根本没画」和「画了但太淡」。
+     只在自检时用，正常打开不带这个参数。必须在 renderEnv 之前设，自检行才读得到 */
+  if(/[?&]tint\b/.test(location.search)){
+    document.body.style.setProperty('--art', 'rgba(24,95,165,.45)');
+  }
   detectEnv();
   renderEnv();
   $('#tempPick').onclick = pickFiles;
