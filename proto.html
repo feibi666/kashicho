@@ -11,8 +11,27 @@
 <meta name="apple-mobile-web-app-title" content="肥嘟嘟音乐">
 <style>
 :root{
-  --bg:#FBFAF7; --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
-  --line:#E8E5DE; --surf:#F3F1EA; --accent:#185FA5; --accent-soft:#E9F1FA;
+  /* 面层一共四档，方向跟 MusicFree 一致：**抬升 = 更亮**，遮挡越多越亮越透。
+     --bg      页面底（暖白），所有东西都压在上面
+     --surf2   内陷面：输入框底 / 关闭态开关 / 列表按下（比页底**暗**）
+     --surf    抬升面：按钮 / 缩略图 / 卡片 / 底栏（纯白，比页底亮）
+     --overlay 模态面：抽屉压在页面之上（近不透明白 + 背景模糊），
+               再往上就是 --menu：菜单浮在任意内容上，最透，底下的字只剩影子。
+     四档对应四个「高度」：凹槽 < 页底 < 卡片 < 抽屉 < 菜单。
+     原来 --surf 是 #F3F1EA（比页底暗），等于把「卡片」当成「凹槽」用，
+     所以工具行、按钮看着都像贴上去的纸 —— 旧值现在归 --surf2，语义才对齐 */
+  --bg:#FBFAF7; --surf:#FFFFFF; --surf2:#F3F1EA;
+  --overlay:rgba(255,255,255,.94); --menu:rgba(255,255,255,.82);
+  --scrim:rgba(20,18,15,.30);
+  /* 墨色只用这四档，任何地方都不要写裸灰：
+     --fg 正文 / --muted 副标题 / --faint 序号与计数 / --rt 读音与 10px 小字（比 muted 深一档） */
+  --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6; --rt:#6F6A61;
+  --line:#E0DCD2; --accent:#185FA5; --accent-soft:#E9F1FA;
+  /* 阴影三档，跟着上面四层面走：贴面 / 小浮片 / 浮层 */
+  --sh1:0 1px 2px rgba(27,26,23,.07);
+  --sh2:0 3px 12px rgba(27,26,23,.08);
+  --sh3:0 10px 28px rgba(27,26,23,.15),0 1px 2px rgba(27,26,23,.06);
+  --shup:0 -6px 24px rgba(27,26,23,.10);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,12 +54,26 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 #list h1 span{font-size:11px;color:var(--faint);letter-spacing:0;margin-left:6px}
 /* 窄屏（360/320）标题＋副标题会撑成两行把页头抬高一截，优先保住歌单宽度 */
 @media (max-width:379px){#list h1 span{display:none}}
-.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px;box-shadow:var(--sh1)}
 .pickbtn[disabled]{opacity:.5}
 .songlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--safe-b) + 24px)}
-.song{display:flex;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line)}
-.song:active{background:var(--surf)}
-.song .n{flex:none;width:22px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.song{display:flex;align-items:center;gap:10px;padding:11px 18px;position:relative}
+/* 按下叠一层 6% 墨色。比换成 --surf 实色轻得多，手指按住时不会整行「翻白」 */
+.song:active{background:rgba(27,26,23,.06)}
+/* 分隔线不铺满整行，只从文字左缘起一小段（列表的「高级感」几乎全靠这个细节）。
+   左缘 = 18(padding) + 18(序号) + 10(gap) + 44(封面) + 10(gap) = 100 */
+.song::after{content:"";position:absolute;left:100px;right:18px;bottom:0;height:1px;background:var(--line);pointer-events:none}
+.song:last-child::after{display:none}
+/* 序号左对齐：它跟列表头「选择音乐文件夹」的框线共用同一条左缘（18px）。
+   原来是 text-align:right，一位数时缩在 30px 处，和上面的框线错开一格，
+   一列数字看着就往右飘。数字只有一位也不跳（tabular-nums + 左缘对齐），
+   滚到 10 以后只是右边多一位，不影响封面与分隔线的位置（100px 不变） */
+.song .n{flex:none;width:18px;text-align:left;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+/* 封面缩略图。没有封面就把歌名首字放进占位块，底色按歌名取一个低饱和色 ——
+   不读音频、不占带宽，也能一眼分出一张张卡片，比一片灰块有生气 */
+.song .cv{flex:none;width:44px;height:44px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  font-size:16px;line-height:1;font-weight:500;color:#8A857E;background:var(--surf);border:1px solid var(--line);user-select:none}
+.song .cv img{width:100%;height:100%;object-fit:cover;display:block}
 .song .t{flex:1;min-width:0}
 /* 歌名行：两个徽章 flex:none，钉在行尾（右对齐），歌名把中间的空间占满。
    不要改回「徽章紧跟歌名」：那样徽章的横向位置会随歌名长短上下乱跳，
@@ -52,16 +85,41 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
 .song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.song .badge{flex:none;font-size:10px;line-height:1.4;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px;opacity:.85}
-/* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
-.song .badge.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
-.song .badge.lr:active{background:#E4F2E9}
+/* 徽章改成「填充式小牌」：20px 高 / 圆角 6 / 无描边 / 浅色实底。
+   原来 10px 字 + 1px 描边 + 4px 圆角，扫一列歌时是一串毛边小框，噪音比信息多；
+   实底块边缘干净，两个徽章叠在一起也有分量。
+   底色取内陷面（--surf2）而不是 accent-soft：徽章是「状态」不是「可点的主操作」，
+   强调色只留给选中态和主按钮，一列里十几个小蓝块会跟当前句的高亮抢注意力 */
+.song .badge{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;
+  font-size:10px;line-height:1;color:var(--rt);background:var(--surf2);border:0;border-radius:6px}
+/* 已学会：绿色系，和灰色的「词」徽章一眼分得开（绿 = 状态，不是强调色）；点它能切换 */
+.song .badge.lr{color:#2E7D4F;background:#E4F1E9}
+.song .badge.lr:active{background:#D3E9DB}
 .empty{padding:40px 24px;text-align:center;font-size:13px;line-height:1.9;color:var(--muted)}
 .emptybtn{margin-top:14px;font-size:13px;padding:7px 16px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);background:var(--accent-soft)}
 
 /* ---------- 播放页 ---------- */
 /* ---------- 播放页：歌词在上，控制区整体沉底 ---------- */
-.dock{flex:none;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(27,26,23,.045)}
+.dock{flex:none;background:rgba(255,255,255,.58);border-top:1px solid rgba(27,26,23,.05);box-shadow:none;
+  -webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}
+
+/* ===== 底色：一条从顶到底的坡 + 一层跟封面走的色（bg3 定稿）=====
+   三团径向叠出「被照到」的不均匀：左上白光、右上一点暖、底部沉积。
+   底部是本页最深的色，所以底栏不用另外配色 —— 它就在坡底，
+   只要半透明白玻璃（rgba .58 + blur 16）压上去，就既不是白板、也不脏。
+   body::before 是封面色那一层：整块纯色 + 上淡下浓的遮罩，
+   切歌只改 background-color，所以能真过渡（渐变停点改不动，这点必须绕开）。
+   --art 默认全透明，没有封面时这一层不显示任何东西 */
+body{--art:rgba(241,231,208,0);
+  background:
+    radial-gradient(70% 42% at 18% -10%,#FFFFFF 0,rgba(255,255,255,0) 60%),
+    radial-gradient(66% 32% at 92% 2%,#FFF4DC 0,rgba(255,244,220,0) 62%),
+    radial-gradient(140% 58% at 50% 112%,#EADFC2 0,rgba(234,223,194,0) 66%),
+    #FBF8F1}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-color:var(--art);transition:background-color .7s ease;
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%);
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%)}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
 /* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
    歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
@@ -90,12 +148,16 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 控制行右端：已学会徽章 + 累计时长，排成一行贴右边缘。
    绝对定位而不是塞进 flex 流，否则播放键会被顶偏、不再居中 */
 .pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px}
-/* 已学会：两个状态都常驻、颜色不同（灰 / 绿），右对齐所以换字不会左右跳 */
-.pside .lrn{font-size:10px;line-height:1.5;padding:1px 5px;border:1px solid var(--line);border-radius:999px;
-  color:var(--faint);background:transparent;white-space:nowrap;text-align:center;transition:color .12s,border-color .12s,background .12s}
-.pside .lrn.on{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3}
+/* 已学会：两个状态都常驻、只有底色/字色变（灰底 / 绿底），右对齐所以换字不会左右跳。
+   跟歌单里的徽章同一套尺寸：20px 高、圆角 6、填充式 */
+.pside .lrn{display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:10px;line-height:1;
+  border:0;border-radius:6px;color:var(--faint);background:rgba(27,26,23,.05);
+  white-space:nowrap;text-align:center;transition:color .12s,background .12s,transform .1s ease}
+.pside .lrn.on{color:#2E7D4F;background:#E4F1E9}
 .pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
+/* 播放键是这一屏唯一的「实体按键」：白面 + hairline + 一道极轻的下投影，
+   不然纯白圆压在暖白页底上会整块糊掉（surface 比 bg 只亮一点，只靠边框立不住） */
+.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf);box-shadow:var(--sh1)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
 
@@ -110,18 +172,30 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 /* 两字按钮（全注 / 全译 / 贴词 / 取轴）：字号跟旁边一样是 12px，
    撑宽只为装下两个字，高度/圆角/边框都跟单字按钮一致 */
 .tbtn.wide{width:auto;min-width:30px;padding:0 5px}
-.pill{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap;flex:none}
+/* 三档高度之二：工具行里的胶囊跟 .tbtn 统一到 26px，一行里高矮不齐最扎眼。
+   圆角仍给 999px —— pill 是「胶囊」、tbtn 是「方角小键」，两种形状在语义上分开 */
+.pill{flex:none;height:26px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap}
 .pill.act{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .modewrap{position:relative;flex:none}
 .modewrap .car{font-size:9px;margin-left:3px;opacity:.7}
 /* 菜单挂在 #player 上而不是按钮里：工具行有 overflow-x，绝对定位的子元素会被裁掉。
    底边按「两行工具行 + 一点空隙」算，不然会盖住上面那一行 */
-.modemenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
-.modemenu button{display:block;width:100%;text-align:left;font-size:12px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
+/* D 浮层质感：白底 82% + 背景模糊，底下的歌词/控制区透出来一点，
+   浮层才像「浮在上面」而不是贴了张贴纸；12px 圆角 + 两层阴影（一层扩散、一层贴边）
+   让边缘有一点点厚度。不支持 backdrop-filter 的老浏览器退回 82% 白底，照样看得清 */
+.modemenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;min-width:118px;z-index:30;
+  background:var(--menu);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
+  box-shadow:var(--sh3)}
+.modemenu button{display:flex;align-items:center;width:100%;height:34px;text-align:left;font-size:12px;padding:0 10px;border-radius:8px;color:var(--fg);white-space:nowrap}
 .modemenu button.on{color:var(--accent);background:var(--accent-soft)}
 /* 调：9 个半音档横排，右端对齐「调」那颗按钮 */
-.keymenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
-.keymenu button{width:30px;height:28px;font-size:12px;line-height:1;border-radius:6px;color:var(--fg);font-variant-numeric:tabular-nums}
+.keymenu{position:absolute;bottom:calc(var(--safe-b) + 80px);right:12px;display:flex;gap:2px;z-index:30;
+  background:var(--menu);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);
+  border:1px solid rgba(27,26,23,.07);border-radius:12px;padding:5px;
+  box-shadow:var(--sh3)}
+.keymenu button{width:30px;height:30px;font-size:12px;line-height:1;border-radius:8px;color:var(--fg);font-variant-numeric:tabular-nums}
 .keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
 /* 工具行在 360 宽的老机型上很容易贴边：加一档紧凑模式，由 fitTools() 按实测宽度
    逐行挂上（宽屏上不会触发，视觉不变） */
@@ -133,7 +207,9 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
 /* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
 .seekwrap input[type=range]{flex:1 1 auto;min-width:0}
-.qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 计数小标签贴住进度条（20px 高），不并进 26px 那档，否则会把 seekwrap 顶高 6px */
+.qbtn{flex:none;height:20px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
    关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
    虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
@@ -145,7 +221,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
    34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
 .tbtn.off{
-  color:#8A857E;border-color:transparent;background-color:#F5F3ED;
+  color:#8A857E;border-color:transparent;background-color:var(--surf2);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-size:100% 100%;
 }
@@ -154,35 +230,67 @@ input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;ba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 
 /* 调轴面板：整首歌的时间轴统一平移 */
-#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
+#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:var(--surf);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
 #shiftPanel .tp{display:flex;align-items:baseline;gap:8px;font-size:11px;line-height:1.5;min-width:0}
 #shiftPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
 #shiftPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
 #shiftPanel .tpr{display:flex;gap:6px}
-#shiftPanel .tpr button{flex:1;font-size:12px;padding:9px 0;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
-#shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
-#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:7px 0}
+/* 三档高度之一：面板内的小按钮 34px（比工具行的 26 高一档、比主操作 38 低一档） */
+#shiftPanel .tpr button{flex:1;height:34px;padding:0;font-size:12px;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
+#shiftPanel .tpr button:active{background:var(--surf2);border-color:var(--line)}
+#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:0}
 
 /* 上下留白由 paintPad() 写成「可视高度的一半」：第一句、最后一句都能滚到正中，
-   高亮才永远是同一个高度。CSS 这里只是没算出来之前的兜底值 */
-.lyrics{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 8px) 0 20px}
+   高亮才永远是同一个高度。CSS 这里只是没算出来之前的兜底值。
+   渐隐遮罩：滚到上下边缘的句子柔一点收进去，不是被硬切一刀（24px 正好是一个字的高度） */
+.lyrics{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 8px) 0 20px;
+  --fade:24px;overflow-x:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+}
 .line{display:flex;gap:4px;padding:9px 14px 9px 12px;position:relative}
-/* 行首播放键常驻可点，点了从这句播 */
-.line .tk{flex:none;width:16px;height:16px;margin-top:calc(.42em);padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;opacity:.22;transition:opacity .12s,transform .12s}
+/* 行首播放键常驻可点，点了从这句播。行高变大后三角要跟着下移，
+   否则会贴在行顶（line-height 40px、文字 21px，居中在 9.5px 处） */
+.line .tk{flex:none;width:16px;height:16px;margin-top:11px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;opacity:.22;transition:opacity .12s,transform .12s}
 .line .tk::before{content:"";width:0;height:0;border-left:7px solid var(--faint);border-top:5px solid transparent;border-bottom:5px solid transparent}
 .line.cur .tk{opacity:.6}
 .line .tk:active{opacity:1;transform:scale(.88)}
 .line .body{flex:1;min-width:0}
-/* 字号 18.5px（原 17）。行高写死成 px，行距才真的不变——
-   无单位行高会跟着字号一起放大，看起来就「变松」了。
-   注音 rt 是 .52em、释义 ::before 是 .46em，都是相对这里的 em，会自动同步变大 */
-.line .jp{font-size:18.5px;line-height:34.9px;word-break:break-word}
+/* 歌词的主次只做一倍差：当前句 21px / 字重 500，邻句维持原型那样的 18.5px / 400 ——
+   学歌要提前看到下一句、上两句，所以邻句既不缩小、也不转灰、也不加粗，全行都是
+   --fg 满墨色（`e609eae` 先去掉缩放与转灰，本轮再去掉加粗）。
+   做法：**所有行一律按 21px 排版**（折行点、行高都不随「是不是当前句」变化），
+   非当前句只用 transform:scale(.88) 把「画多大」收回去，视觉尺寸正好还原成
+   原型的 18.5px（21×.88≈18.5）。transform 不参与布局，所以换句时不会有一行
+   变高变矮把整段顶一下。长句也不会因为字号变化而多折一行。
+   ⚠️ 别改成「只给 .line.cur 改 font-size」：那是回流，长句当场多折一行，
+   滚动位置、跟随判定、居中动画全会跟着乱（§5.18 就是被这个顶过）。
+   ⚠️ 当前句的 500 是唯一「会改字宽」的属性：Noto CJK 的 500 比 400 略宽，
+   只影响**长到临界**的句子。真机上如果换句时某句行距跳一下，把这个 500 去掉，
+   当前句仅靠 21px + 底色 + 竖条区分（其余观感几乎不变）。
+   注音 rt 是 .55em、释义 ::before 是 .5em，都相对这里，改一处三样一起变 */
+.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:400;color:var(--fg);
+  --ncur:.88;transform:scale(var(--ncur));transform-origin:0 50%;transition:transform .18s ease}
+.line.cur .jp{font-weight:500;transform:none}
+/* 窄屏（≤379，同页头那条断点）整套降一档：21px 在 320 宽会出现
+   「一行只剩两个字」的孤字折行（歩き出すよ　この街の向こうへ → 末字单独一行）。
+   19px 在 320 宽正好把 14 字的句子收进一行，主次关系照样成立 */
+@media (max-width:379px){
+  /* 窄屏布局降到 19px 防孤字，邻句缩得轻一点（.95 → 视觉 18px），
+     跟宽屏一样保持「邻句就是原型那个大小」 */
+  .line .jp{font-size:19px;line-height:36px;--ncur:.95}
+  .line.hasgl .jp{line-height:48px}
+  body.nogloss .line.hasgl .jp{line-height:36px}
+  .line .tk{margin-top:10px}
+}
 .line .tr{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
 .line .trc{overflow:hidden}
 .line.open .tr{grid-template-rows:1fr}
 /* 展开/收起全部译文那一下不要过渡：行高一边变、视口一边补救，看起来就是「高亮跑掉了」。
    开关时挂上 .notrans 让高度瞬间到位，同一次操作里把当前句钉回原位 */
 #lyrics.notrans .line .tr{transition:none}
+/* 展开/收起全部译文那一下，缩放的过渡也一起关掉，跟译文高度同步到位 */
+#lyrics.notrans .line .jp{transition:none}
 /* 全曲注音开关：只藏 ruby 的 rt，正文和被注音的行距都不动，切来切去不跳版 */
 body.noruby .line rt{display:none}
 .line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
@@ -197,7 +305,14 @@ body.noruby .line rt{display:none}
 .line.ab.cur{background:#DEEDEC}
 .line.ab.cur::before{display:none}
 .line ruby{ruby-align:center}
-.line ruby rt{font-size:.52em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
+/* .52em → .55em：21px 下注音 11.6px，邻句缩到 .88 后视觉约 10.2px，
+   比原型 18.5px 时的 9.6px 略大，320 宽也认得清读音 */
+/* 注音（振り仮名）默认走中性墨，只有当前句的读音保留强调色 ——
+   一屏十一句全是蓝拼音，强调色就被摊平了，蓝色的「选中」感也没了。
+   中性墨用的是 --rt（比 --muted 深一档）：注音只有 11px 左右，
+   --muted 在小字上实测只有 4.2:1，压在浅蓝底上更糊 */
+.line ruby rt{font-size:.55em;color:var(--rt);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
+.line.cur ruby rt{color:var(--accent)}
 /* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
    不占正文宽度、不进剪贴板。
    点线标明释义覆盖的范围：是用户选中的整个词（含假名），不是只有汉字 */
@@ -216,30 +331,52 @@ body.noruby .line rt{display:none}
   content:attr(data-g);position:absolute;left:50%;transform:translateX(-50%);
   /* 线在字底下方 .12em，释义再往下让开，两者不打架 */
   top:calc(100% + .3em);
-  font-size:.46em;color:#B4643C;line-height:1;letter-spacing:0;white-space:nowrap;
+  font-size:.5em;color:#B4643C;line-height:1;letter-spacing:0;white-space:nowrap;
   pointer-events:none;user-select:none;-webkit-user-select:none;
 }
 /* 有释义的行要让出两处：上方 ruby 注音 + 下方释义小字。
-   原 2.62×17=44.54px，现在字号大 1.5px，给到 46px 补回那点余量，视觉行距基本不动 */
-.line.hasgl .jp{line-height:46px}
+   正文 21px 时分到 40px 行高（上下各 9.5px 让给 rt 和释义线），
+   带释义的行再多给 12px → 52px，跟原来的 34.9 / 46 同一套比例 */
+.line.hasgl .jp{line-height:52px}
 body.nogloss .line .hg::before{display:none}
 body.nogloss .line .hg::after{display:none}
-body.nogloss .line.hasgl .jp{line-height:34.9px}
+body.nogloss .line.hasgl .jp{line-height:40px}
 
-.fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);font-size:11px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);z-index:5;box-shadow:0 3px 12px rgba(27,26,23,.08)}
+/* 浮在歌词上的「回到当前句」：30px 高，跟工具行同一档手感 */
+.fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);z-index:5;
+  display:inline-flex;align-items:center;height:30px;padding:0 13px;font-size:11px;line-height:1;
+  border:1px solid var(--line);border-radius:999px;background:var(--surf);color:var(--muted);
+  box-shadow:var(--sh2)}
 
 /* ---------- 歌词录入 ---------- */
-.sheet{position:absolute;inset:0;background:rgba(20,18,15,.34);display:flex;align-items:flex-end;z-index:30}
-.sheet .inner{background:var(--bg);width:100%;border-radius:16px 16px 0 0;padding:14px 16px calc(var(--safe-b) + 14px);display:flex;flex-direction:column;gap:10px;max-height:88%}
+/* D：抽屉也上玻璃质感 —— 白底 94% + 背景模糊 20px，底下的歌词还剩一层很淡的影子，
+   抽屉是「盖上来」的而不是「换了一屏」。圆角 20px 收边，配 1px 亮边压住上沿 */
+.sheet{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:30}
+.sheet .inner{width:100%;padding:14px 16px calc(var(--safe-b) + 14px);max-height:88%;
+  display:flex;flex-direction:column;gap:10px;border-radius:20px 20px 0 0;
+  background:var(--overlay);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:0 -1px 0 rgba(255,255,255,.9) inset,var(--shup)}
 .sheet h2{font-size:14px;font-weight:500;margin:0}
 .sheet .hint{font-size:11px;line-height:1.6;color:var(--muted)}
-textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:#fff;color:var(--fg);resize:none;font-family:inherit}
-input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;font-size:13px;background:#fff;color:var(--fg);font-family:inherit}
+textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:var(--surf2);color:var(--fg);resize:none;font-family:inherit}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;font-size:13px;background:var(--surf2);color:var(--fg);font-family:inherit}
 input[type=text]::placeholder{color:var(--faint)}
 .sheet .row{display:flex;align-items:center;gap:10px}
 .sheet .row .sp{flex:1}
-.btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
+/* 三档高度之三：面板里的主操作统一 38px（比工具行的 26px 高一档，手指更容易落准）。
+   高度写死而不是靠 padding 撑 —— 中英文、有无图标时高度才不会各差 1~2px */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;
+  font-size:13px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* 按下反馈统一：只缩到 .96，不换底色 —— 换底色会让整块「翻白」，
+   缩一下更像手指按在玻璃上。transform 不参与布局，按钮不会把邻居推走 */
+.tbtn,.pill,.qbtn,.btn,.song .badge,.pside .lrn,.fab,.modemenu button,.keymenu button,
+#shiftPanel .tpr button,.pickbtn,.hact,.emptybtn{transition:transform .1s ease}
+.tbtn:active,.pill:active,.qbtn:active,.btn:active,.song .badge:active,.pside .lrn:active,
+.fab:active,.modemenu button:active,.keymenu button:active,
+#shiftPanel .tpr button:active,.pickbtn:active,.hact:active,.emptybtn:active{transform:scale(.96)}
 
 /* ---------- 封面面板里的大图预览 ---------- */
 /* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的。
@@ -268,7 +405,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .qx{flex:none;width:30px;height:30px;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;margin-right:6px}
 .qlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--safe-b) + 12px);position:relative}
 .qrow{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);position:relative}
-.qrow:active{background:var(--surf)}
+.qrow:active{background:rgba(27,26,23,.06)}
 .qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .qrow .qt{flex:1;min-width:0}
 /* 歌名行跟歌单完全一套：徽章右对齐钉在行尾（不紧跟歌名，免得上下跳列） */
@@ -277,11 +414,16 @@ input[type=text]::placeholder{color:var(--faint)}
 .qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
 .qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.qrow .qb{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
-.qrow .qb.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
+/* 徽章与歌单同一套填充式小牌（20px / 圆角 6 / 无边），这里也去掉描边与强调色：
+   描边小框在 14px 的小行里看着毛，蓝色又和「当前正在播」那条蓝底打架 */
+.qrow .qb{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;font-size:10px;line-height:1;
+  color:var(--rt);background:var(--surf2);border:0;border-radius:6px}
+.qrow .qb.lr{color:#2E7D4F;background:#E4F1E9}
+/* 选中一行只靠「浅色底 + 左侧竖条」表达，字色不动 ——
+   整行字变蓝会把歌名、歌手、徽章一起染上强调色，一行里三层蓝，
+   选中的意思反而被稀释。这也是 MusicFree 那条规矩：primary 只做面和条，不做正文 */
 .qrow.on{background:var(--accent-soft)}
-.qrow.on .qn{color:var(--accent)}
-.qrow.on .qi{color:var(--accent)}
+.qrow.on .qn{color:var(--muted)}
 .qrow.on::before{content:"";position:absolute;left:3px;top:10px;bottom:10px;width:2px;background:var(--accent);border-radius:1px}
 
 /* ---------- 遮罩 / toast ---------- */
@@ -297,22 +439,28 @@ input[type=text]::placeholder{color:var(--faint)}
 #envbar .ok{color:#2E7D45}
 #envbar .bad{color:#B3261E}
 #envbar .l2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+#envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
+#envbar .bv{margin-left:auto;align-self:center;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+#envbar .bv b{color:var(--rt);font-weight:500}
+#envbar .l3{margin-top:5px;font-size:10.5px;line-height:1.5;color:var(--rt);font-variant-numeric:tabular-nums;word-break:break-all}
+#envbar .l3 b{color:var(--fg);font-weight:500}
 .envrow{display:flex;gap:8px;align-items:center}
 
 /* ---------- 查词浮层 ---------- */
 .wsline{font-size:15px;line-height:1.9;color:var(--fg);border-left:2px solid var(--line);padding-left:9px}
 .wswords{display:flex;flex-wrap:wrap;gap:7px;max-height:38vh;overflow-y:auto;padding:2px 0 4px}
-.wchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;min-width:44px}
+.wchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surf);min-width:44px}
 .wchip .wt{font-size:15px;line-height:1.25;color:var(--fg)}
 /* 原文是活用形时补一行「＝字典形」：释义挂字典形，不写清楚会以为标错词了 */
 .wchip .wl{font-size:9px;line-height:1.1;color:var(--faint);white-space:nowrap}
 .wchip .wl:empty{display:none}
-.wchip .wr{font-size:10px;line-height:1.2;color:var(--accent);min-height:12px}
-.wchip:active{background:var(--accent-soft);border-color:var(--accent)}
+/* 词块下面的读音同理走中性墨：一屏 20 个词块全是蓝字，等于没有重点。
+   按下只换成内陷面（--surf2），不再借强调色 —— 按下是「按进去了」，不是「选中了」 */
+.wchip .wr{font-size:10px;line-height:1.2;color:var(--rt);min-height:12px}
+.wchip:active{background:var(--surf2);border-color:var(--line)}
 .wshint{font-size:12px;color:var(--muted);padding:6px 0}
 .wstabs{display:flex;gap:6px;padding:0 0 2px}
-.wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--surf)}
 .wstabs button.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
 /* 断句：一个字一个可点间隙，点一下就在这里切开。词内的字贴着，一眼能看出「一个词」到哪
    为止；带 (かな) 的整块是原子，下面画一道虚线，表示它不能被切 */
@@ -331,7 +479,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .segbox .sk:active::after{background:var(--accent);width:2px}
 .segtools{display:flex;align-items:center;gap:8px;padding:2px 0 2px;font-size:11px;color:var(--muted)}
 .segtools .grow{flex:1}
-.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
 /* 断句模式下上面那句原文是重复的（下面就是逐字的同一句），收起来省高度 */
 #wordSheet.tseg .wsline{display:none}
 .wchip.sel{border-color:#B4643C;background:#FBF1EC}
@@ -342,10 +490,10 @@ input[type=text]::placeholder{color:var(--faint)}
 .glrow .gltop{display:flex;align-items:center;gap:7px;min-width:0}
 .glrow .glw{flex:none;font-size:14px;color:#B4643C;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 这条释义是从哪一层来的：本歌 / 全部。删了还留着的时候，用户得知道为什么 */
-.glrow .glsc{flex:none;font-size:9px;line-height:1;padding:2px 4px;border-radius:4px;color:#B4643C;border:1px solid #E6D5CB;background:#fff}
+.glrow .glsc{flex:none;font-size:9px;line-height:1;padding:2px 4px;border-radius:4px;color:#B4643C;border:1px solid #E6D5CB;background:var(--surf)}
 .glrow .glsc:empty{display:none}
 .glrow input{flex:1;min-width:0;height:34px;font-size:13px}
-.glrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.glrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--fg)}
 .glrow .glopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:0 2px;user-select:none}
 /* 上面 .glrow input 的 height:34px 会把复选框也拉高，这里按元素压回来 */
 .glrow .glopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:#B4643C}
@@ -356,7 +504,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .rdrow .rdw{flex:none;font-size:14px;color:var(--accent);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rdrow .rda{flex:1;min-width:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rdrow input{flex:1;min-width:0;height:34px;font-size:13px}
-.rdrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.rdrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--fg)}
 .rdrow .rdopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:1px 0 0 2px;user-select:none}
 /* 上面那条 .rdrow input 会把复选框也拉成 34px 高，这里单独压回来 */
 .rdrow .rdopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:var(--accent)}
@@ -1919,12 +2067,38 @@ async function ncmAsPlayable(file, name){
 }
 
 /* ================= 环境自检（只在原型里） ================= */
+/* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
+   不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
+const BUILD = '12-11 01:12';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
   env.ver = m ? +m[1] : 0;
   env.hasDir = !!window.showDirectoryPicker;
   env.standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+/* 渲染自检：手机上说「界面没变」时，先让页面自己交代到底画没画。
+   坡 = body 上数到几层 radial-gradient（应为 3）；玻璃 = 支持 backdrop-filter 吗；
+   遮罩 = body::before 的 mask 生效吗（封面取色层靠它做上淡下浓）；art = 当前封面色，无封面是 alpha 0 */
+function renderCheck(){
+  let bend = 0, glass = false, mask = 'none', art = '', vw = 0, dpr = 0;
+  try{
+    const bs = getComputedStyle(document.body);
+    bend = (bs.backgroundImage.match(/radial-gradient/g) || []).length;
+    art = (bs.getPropertyValue('--art') || '').trim() || '(空)';
+    vw = window.innerWidth; dpr = window.devicePixelRatio || 1;
+    glass = !!(window.CSS && CSS.supports &&
+      (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)')));
+    const pb = getComputedStyle(document.body, '::before');
+    mask = pb.maskImage || pb.webkitMaskImage || 'none';
+    if(mask === 'none' && pb.mask && pb.mask !== 'none') mask = pb.mask;
+  }catch(e){}
+  const ok = (v) => v ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
+  return '<div class="l3">坡 ' + ok(bend >= 3) + '<b>' + bend + '/3</b>' +
+         ' · 玻璃 ' + ok(glass) + ' · 遮罩 ' + ok(mask !== 'none') +
+         ' · art <b>' + art.replace(/\s+/g, '') + '</b>' +
+         ' · ' + vw + '×' + dpr + 'x</div>';
 }
 
 function renderEnv(){
@@ -1935,19 +2109,22 @@ function renderEnv(){
   bar.innerHTML =
     '<div><b>' + verTxt + '</b> · 文件夹直读 ' + dirTxt + ' · 启动方式 ' +
     (env.standalone ? '已安装（主屏图标）' : '浏览器标签') + '</div>' +
+    renderCheck() +
     '<div class="l2">' +
       '<button id="envCopy">复制诊断信息</button>' +
       '<button id="envDemo">看排版 demo</button>' +
+      '<span class="bv">版 <b>' + BUILD + '</b></span>' +
     '</div>' +
     (env.hasDir ? '' :
       '<div class="l2" style="margin-top:6px"><span class="bad">选文件夹要 Chrome 132 以上（安卓）。要么升级 Chrome，要么下面走临时选歌。</span></div>');
 
   $('#envCopy').onclick = () => copyText(
     'UA: ' + navigator.userAgent + '\nChrome: ' + env.ver + '\nshowDirectoryPicker: ' + env.hasDir +
-    '\nstandalone: ' + env.standalone + '\nurl: ' + location.href,
+    '\nstandalone: ' + env.standalone + '\nbuild: ' + BUILD + '\nurl: ' + location.href +
+    '\n' + $('#envbar').querySelector('.l3').textContent,
     '诊断信息');
 
-  $('#envDemo').onclick = () => { location.href = './proto.html?demo'; };
+  $('#envDemo').onclick = () => { location.href = './proto-ui.html?demo'; };
 
   if(!env.hasDir){
     const btn = $('#pickDir');
@@ -2015,9 +2192,18 @@ async function scanDir(){
   renderList();
 }
 
+/* 歌单缩略图的 objectURL：重画一次就整批换掉，旧的必须回收，
+   否则来回进播放页十几次就攒下一堆 blob（每张 40–90KB） */
+let thumbUrls = [];
+function revokeThumbs(){
+  thumbUrls.forEach(u => { try{ URL.revokeObjectURL(u); }catch(e){} });
+  thumbUrls = [];
+}
+
 function renderList(){
   const box = $('#songs');
   paintQ();
+  revokeThumbs();
   if(!songs.length){
     box.innerHTML = '<div class="empty">这个文件夹里没找到音频文件。<br>支持 mp3 / flac / m4a / aac / ogg / wav / ncm。<br><br>歌可能藏在更深一层，比如网易云的<br>Download/netease/cloudmusic/Music —— 再选一次到那一层试试。</div>';
     return;
@@ -2028,14 +2214,22 @@ function renderList(){
     const el = document.createElement('div');
     el.className = 'song';
     const ms = statText(STATS[s.name]);
-    /* 歌名行放歌名 + 两个徽章（徽章写「✓会」，两字省地方）；副标题行放歌手 + 累计时长。
-       徽章不再单独占一列，长歌名才有地方显示 */
+    /* 首字占位块：取歌名的第一个字符（日文/中文都是 1em 宽，不会撑破 44px） */
+    const one = (p.title || '♪').trim().slice(0, 1) || '♪';
     el.innerHTML = '<div class="n">' + (i + 1) + '</div>' +
+      '<div class="cv"><span class="cvc">' + esc(one) + '</span></div>' +
       '<div class="t"><div class="ti"><span class="tt">' + esc(p.title) + '</span>' +
       '<div class="badge lr' + (isLearned(s.name) ? '' : ' hidden') + '">✓会</div>' +
       '<div class="badge bd hidden">词</div></div>' +
       '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
       (ms ? '<span class="ms">' + ms + '</span>' : '') + '</div></div>';
+    /* 占位块的底色按歌名哈希散开：同一首歌永远是同一个颜色，一列扫下去有节奏又不吵 */
+    const cvEl = el.querySelector('.cv');
+    const chEl = el.querySelector('.cvc');
+    let h = 0;
+    for(let k = 0; k < s.name.length; k++) h = (h * 31 + s.name.charCodeAt(k)) % 360;
+    cvEl.style.background = 'hsl(' + h + ' 26% 93%)';
+    chEl.style.color = 'hsl(' + h + ' 22% 44%)';
     el.onclick = () => openSong(i);
     /* 点徽章只切换标记，不打开这首歌 */
     const lb = el.querySelector('.lr');
@@ -2047,6 +2241,26 @@ function renderList(){
     };
     box.appendChild(el);
     DB.get('lyr:' + s.name).then(rec => { if(rec) el.querySelector('.bd').classList.remove('hidden'); }).catch(()=>{});
+    /* 封面只读库里那条（相册选的 / 贴链接换的 / 以前从文件里抠出来存下的），
+       不为了列表再解码一遍音频 —— 没存过就一直是首字占位块。
+       进播放页换过封面再回来，renderList 会重跑，这里自然就是新图 */
+    DB.get('cover:' + s.name).then(rec => {
+      if(!rec || !el.isConnected) return;
+      let url = '';
+      if(rec.b instanceof Blob) url = URL.createObjectURL(rec.b);
+      else if(rec.u) url = rec.u;
+      if(!url) return;
+      if(url.indexOf('blob:') === 0) thumbUrls.push(url);
+      const img = document.createElement('img');
+      img.alt = '';
+      /* 图挂了（链接过期 / 离线）就退回占位块，别留一个破图标 */
+      img.onerror = () => { img.remove(); };
+      /* 加载成功才把首字撤掉：撤的必须是那个 span，不能写 cvEl.textContent=''——
+         那会连刚插进去的 img 一起删掉（textContent 会清空所有子节点） */
+      img.onload = () => { if(chEl.isConnected) chEl.remove(); };
+      img.src = url;
+      cvEl.appendChild(img);
+    }).catch(()=>{});
   });
 }
 
@@ -3694,6 +3908,86 @@ function paintBigCover(url){
   }
 }
 
+/* ===== 封面色：整页底色跟着封面走 =====
+   取整张图缩到 20×20 后的加权平均——饱和度高的像素权重更大，
+   否则一张灰扑扑的封面会被平均成一坨灰、什么都取不出来。
+   拿到 RGB 后压饱和度、抬明度，让它只当「一层很淡的色」：
+   墨色与主色一律不动，歌词、注音、释义的区分度不受影响。
+   跨域封面会把 canvas 污染掉，getImageData 直接抛错，那就当没有封面。 */
+let artSeq = 0;
+function rgb2hsl(r, g, b){
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if(mx !== mn){
+    const d = mx - mn;
+    s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  return [h, s, l];
+}
+function hsl2rgb(h, s, l){
+  const f = n => {
+    const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l);
+    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)];
+}
+/* 没有封面色就清掉变量 —— 回到默认那张暖纸。
+   原来 S 只在 .10–.38、L .86、alpha .58，手机上看着和暖纸没区别，等于白做；
+   现在放宽到 .20–.58 / L .82 / alpha .78：仍然是一层淡色，但色相能认出来了。
+   墨色一律不动，--fg 在 L .82 的底上仍有 9:1 以上，歌词和注音的对比度不受影响。 */
+function setArt(rgb){
+  const b = document.body;
+  if(!rgb){ b.style.removeProperty('--art'); return; }
+  const hsl = rgb2hsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+  const s = Math.max(.20, Math.min(.58, hsl[1] * .85));
+  const c = hsl2rgb(hsl[0], s, .82).map(v => Math.round(v * 255));
+  b.style.setProperty('--art', 'rgba(' + c.join(',') + ',.78)');
+}
+function artFromCover(url){
+  const my = ++artSeq;                 /* 连续切歌时只认最后一次 */
+  if(!url){ setArt(null); return; }
+  /* 带 crossOrigin 取一次：远程封面（网易云图床这类 rec.u）通常发 ACAO:*，
+     不戴这个头 canvas 一律被污染，getImageData 必抛，等于远程封面永远取不到色。
+     失败再退回不带 CORS 取一次 —— 那时画得出来但读不到像素，就按「没有封面」处理。
+     取色是旁路：无论成败都不碰 #pCoverImg，封面该显示照显示。 */
+  const grab = (cors) => {
+    const im = new Image();
+    if(cors) im.crossOrigin = 'anonymous';
+    im.decoding = 'async';
+    im.onload = () => {
+      if(my !== artSeq) return;
+      let rgb = null;
+      try{
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 20;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(im, 0, 0, 20, 20);
+        const d = g.getImageData(0, 0, 20, 20).data;
+        let r = 0, gg = 0, bb = 0, w = 0;
+        for(let i = 0; i < d.length; i += 4){
+          if(d[i + 3] < 128) continue;
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+          const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          const sat = mx ? (mx - mn) / mx : 0;
+          const k = .25 + sat * sat * 2.4;
+          r += d[i] * k; gg += d[i + 1] * k; bb += d[i + 2] * k; w += k;
+        }
+        if(w) rgb = [r / w, gg / w, bb / w];
+      }catch(e){ rgb = null; }          /* 被污染 / 图坏了，都当没有封面色 */
+      setArt(rgb);
+    };
+    im.onerror = () => {
+      if(my !== artSeq) return;
+      if(cors) grab(false);             /* 图床不认 ACAO，退回不戴 CORS 再看一眼 */
+      else setArt(null);
+    };
+    im.src = url;
+  };
+  grab(true);
+}
+
 function paintCover(url, name){
   if(COV.url && COV.url !== url && COV.url.indexOf('blob:') === 0){
     try{ URL.revokeObjectURL(COV.url); }catch(e){}
@@ -3707,10 +4001,12 @@ function paintCover(url, name){
     img.src = url;
     img.classList.remove('hidden');
     if(ph) ph.classList.add('hidden');
+    artFromCover(url);
   } else {
     img.removeAttribute('src');
     img.classList.add('hidden');
     if(ph) ph.classList.remove('hidden');
+    artFromCover(null);
   }
   /* 面板正开着（比如刚换完封面）就跟着一起换，不用关掉重开 */
   const cs = $('#coverSheet');
@@ -4118,6 +4414,11 @@ async function flushIfAsked(){
   }
   $('#pickDir').onclick = pickDir;
 
+  /* ?tint：把封面色那一层强行铺成明显的蓝，用来分辨「层根本没画」和「画了但太淡」。
+     只在自检时用，正常打开不带这个参数。必须在 renderEnv 之前设，自检行才读得到 */
+  if(/[?&]tint\b/.test(location.search)){
+    document.body.style.setProperty('--art', 'rgba(24,95,165,.45)');
+  }
   detectEnv();
   renderEnv();
   $('#tempPick').onclick = pickFiles;
