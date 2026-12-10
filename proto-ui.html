@@ -11,8 +11,15 @@
 <meta name="apple-mobile-web-app-title" content="肥嘟嘟音乐">
 <style>
 :root{
-  --bg:#FBFAF7; --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
-  --line:#E8E5DE; --surf:#F3F1EA; --accent:#185FA5; --accent-soft:#E9F1FA;
+  /* 面层只分三档，方向跟 MusicFree 一致：**抬升 = 更亮**。
+     --bg   页面底（暖白），所有东西都压在上面
+     --surf 抬升面：按钮 / 缩略图 / 面板 / 底栏（纯白，比页底亮）
+     --surf2 内陷面：输入框底 / 关闭态开关 / 列表按下（比页底暗）
+     原来 --surf 是 #F3F1EA（比页底暗），等于把「卡片」当成「凹槽」用，
+     所以工具行、按钮看着都像贴上去的纸 —— 这里把旧值挪到 --surf2，语义才对齐 */
+  --bg:#FBFAF7; --surf:#FFFFFF; --surf2:#F3F1EA;
+  --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
+  --line:#E0DCD2; --accent:#185FA5; --accent-soft:#E9F1FA;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,7 +42,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 #list h1 span{font-size:11px;color:var(--faint);letter-spacing:0;margin-left:6px}
 /* 窄屏（360/320）标题＋副标题会撑成两行把页头抬高一截，优先保住歌单宽度 */
 @media (max-width:379px){#list h1 span{display:none}}
-.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(27,26,23,.05)}
 .pickbtn[disabled]{opacity:.5}
 .songlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--safe-b) + 24px)}
 .song{display:flex;align-items:center;gap:10px;padding:11px 18px;position:relative}
@@ -111,7 +118,9 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
   white-space:nowrap;text-align:center;transition:color .12s,background .12s,transform .1s ease}
 .pside .lrn.on{color:#2E7D4F;background:#E4F1E9}
 .pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
+/* 播放键是这一屏唯一的「实体按键」：白面 + hairline + 一道极轻的下投影，
+   不然纯白圆压在暖白页底上会整块糊掉（surface 比 bg 只亮一点，只靠边框立不住） */
+.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf);box-shadow:0 1px 2px rgba(27,26,23,.07)}
 .play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
 .play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
 
@@ -175,7 +184,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
    盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
    34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
 .tbtn.off{
-  color:#8A857E;border-color:transparent;background-color:#F5F3ED;
+  color:#8A857E;border-color:transparent;background-color:var(--surf2);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-size:100% 100%;
 }
@@ -184,7 +193,7 @@ input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;ba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 
 /* 调轴面板：整首歌的时间轴统一平移 */
-#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
+#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:var(--surf);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
 #shiftPanel .tp{display:flex;align-items:baseline;gap:8px;font-size:11px;line-height:1.5;min-width:0}
 #shiftPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
 #shiftPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
@@ -294,7 +303,7 @@ body.nogloss .line.hasgl .jp{line-height:40px}
 /* 浮在歌词上的「回到当前句」：30px 高，跟工具行同一档手感 */
 .fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);z-index:5;
   display:inline-flex;align-items:center;height:30px;padding:0 13px;font-size:11px;line-height:1;
-  border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);
+  border:1px solid var(--line);border-radius:999px;background:var(--surf);color:var(--muted);
   box-shadow:0 3px 12px rgba(27,26,23,.08)}
 
 /* ---------- 歌词录入 ---------- */
@@ -303,13 +312,13 @@ body.nogloss .line.hasgl .jp{line-height:40px}
 .sheet{position:absolute;inset:0;background:rgba(20,18,15,.30);display:flex;align-items:flex-end;z-index:30}
 .sheet .inner{width:100%;padding:14px 16px calc(var(--safe-b) + 14px);max-height:88%;
   display:flex;flex-direction:column;gap:10px;border-radius:20px 20px 0 0;
-  background:rgba(251,250,247,.94);
+  background:rgba(255,255,255,.94);
   -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
   box-shadow:0 -1px 0 rgba(255,255,255,.9) inset}
 .sheet h2{font-size:14px;font-weight:500;margin:0}
 .sheet .hint{font-size:11px;line-height:1.6;color:var(--muted)}
-textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:#fff;color:var(--fg);resize:none;font-family:inherit}
-input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;font-size:13px;background:#fff;color:var(--fg);font-family:inherit}
+textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:var(--surf2);color:var(--fg);resize:none;font-family:inherit}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;font-size:13px;background:var(--surf2);color:var(--fg);font-family:inherit}
 input[type=text]::placeholder{color:var(--faint)}
 .sheet .row{display:flex;align-items:center;gap:10px}
 .sheet .row .sp{flex:1}
@@ -354,7 +363,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .qx{flex:none;width:30px;height:30px;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;margin-right:6px}
 .qlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--safe-b) + 12px);position:relative}
 .qrow{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);position:relative}
-.qrow:active{background:var(--surf)}
+.qrow:active{background:rgba(27,26,23,.06)}
 .qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .qrow .qt{flex:1;min-width:0}
 /* 歌名行跟歌单完全一套：徽章右对齐钉在行尾（不紧跟歌名，免得上下跳列） */
@@ -383,13 +392,13 @@ input[type=text]::placeholder{color:var(--faint)}
 #envbar .ok{color:#2E7D45}
 #envbar .bad{color:#B3261E}
 #envbar .l2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+#envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
 .envrow{display:flex;gap:8px;align-items:center}
 
 /* ---------- 查词浮层 ---------- */
 .wsline{font-size:15px;line-height:1.9;color:var(--fg);border-left:2px solid var(--line);padding-left:9px}
 .wswords{display:flex;flex-wrap:wrap;gap:7px;max-height:38vh;overflow-y:auto;padding:2px 0 4px}
-.wchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;min-width:44px}
+.wchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surf);min-width:44px}
 .wchip .wt{font-size:15px;line-height:1.25;color:var(--fg)}
 /* 原文是活用形时补一行「＝字典形」：释义挂字典形，不写清楚会以为标错词了 */
 .wchip .wl{font-size:9px;line-height:1.1;color:var(--faint);white-space:nowrap}
@@ -398,7 +407,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .wchip:active{background:var(--accent-soft);border-color:var(--accent)}
 .wshint{font-size:12px;color:var(--muted);padding:6px 0}
 .wstabs{display:flex;gap:6px;padding:0 0 2px}
-.wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--surf)}
 .wstabs button.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
 /* 断句：一个字一个可点间隙，点一下就在这里切开。词内的字贴着，一眼能看出「一个词」到哪
    为止；带 (かな) 的整块是原子，下面画一道虚线，表示它不能被切 */
@@ -417,7 +426,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .segbox .sk:active::after{background:var(--accent);width:2px}
 .segtools{display:flex;align-items:center;gap:8px;padding:2px 0 2px;font-size:11px;color:var(--muted)}
 .segtools .grow{flex:1}
-.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surf);color:var(--fg)}
 /* 断句模式下上面那句原文是重复的（下面就是逐字的同一句），收起来省高度 */
 #wordSheet.tseg .wsline{display:none}
 .wchip.sel{border-color:#B4643C;background:#FBF1EC}
@@ -428,10 +437,10 @@ input[type=text]::placeholder{color:var(--faint)}
 .glrow .gltop{display:flex;align-items:center;gap:7px;min-width:0}
 .glrow .glw{flex:none;font-size:14px;color:#B4643C;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 这条释义是从哪一层来的：本歌 / 全部。删了还留着的时候，用户得知道为什么 */
-.glrow .glsc{flex:none;font-size:9px;line-height:1;padding:2px 4px;border-radius:4px;color:#B4643C;border:1px solid #E6D5CB;background:#fff}
+.glrow .glsc{flex:none;font-size:9px;line-height:1;padding:2px 4px;border-radius:4px;color:#B4643C;border:1px solid #E6D5CB;background:var(--surf)}
 .glrow .glsc:empty{display:none}
 .glrow input{flex:1;min-width:0;height:34px;font-size:13px}
-.glrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.glrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--fg)}
 .glrow .glopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:0 2px;user-select:none}
 /* 上面 .glrow input 的 height:34px 会把复选框也拉高，这里按元素压回来 */
 .glrow .glopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:#B4643C}
@@ -442,7 +451,7 @@ input[type=text]::placeholder{color:var(--faint)}
 .rdrow .rdw{flex:none;font-size:14px;color:var(--accent);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rdrow .rda{flex:1;min-width:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rdrow input{flex:1;min-width:0;height:34px;font-size:13px}
-.rdrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.rdrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--fg)}
 .rdrow .rdopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:1px 0 0 2px;user-select:none}
 /* 上面那条 .rdrow input 会把复选框也拉成 34px 高，这里单独压回来 */
 .rdrow .rdopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:var(--accent)}
