@@ -883,6 +883,22 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 还是旧 `BUILD`（或不显示）= 缓存，用 `?t=<时间戳>` 断缓存再试。
 **注意**：`BUILD` 只能证明「HTML 是新下载的」，证明不了 `body::before` / `backdrop-filter` 真的画出来了。
 
+**补：渲染自检行 + `?tint`（`5e205e7`）**
+
+自检条第三行加一行 10.5px 的实测值，页面自己交代画没画：
+
+| 字段 | 读法 |
+|---|---|
+| `坡 ✓3/3` | `getComputedStyle(body).backgroundImage` 里数到几层 `radial-gradient`，应为 3 |
+| `玻璃 ✓` | `CSS.supports('backdrop-filter', 'blur(2px)')`，false 就说明底栏退化成半透明白 |
+| `遮罩 ✓` | `body::before` 的 `maskImage` 不是 `none`，false 时封面取色会整片平涂 |
+| `art rgba(…,0)` | 当前 `--art`，无封面时 alpha 为 0（**空歌单本来就看不到取色**） |
+| `390×2x` | 视口宽 × dpr，用来排除缩放/宽屏样式 |
+
+配一个开关 `?tint`：把 `--art` 强设成 `rgba(24,95,165,.45)`，正常打开不带。整页明显发蓝 = 那一层在画、
+只是平时太淡；一点都不蓝 = 层没画（`position:fixed` + `z-index:-1` 被别的层吃掉）。
+**注意 `?tint` 必须在 `renderEnv()` 之前设**，否则自检行读到的是旧值（自检行是渲染时快照，不会自己刷）。
+
 ---
 
 ## 6. 发版流程（固定）
