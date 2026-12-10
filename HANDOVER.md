@@ -3,20 +3,17 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 00:35 · 对应提交 `7a80e8b` · 线上 `SHELL v38` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-11 01:26 · 对应提交 `76c3e8b` · 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
 >
-> ⚠️ **proto 领先 index 一个提交**：`f0639e7`（关态虚线改 SVG dasharray）只在 `proto.html` 上，线上 proto 已是新版，
-> `index.html` 还是 v38 的 `border-style:dashed`（真机上会连成实线）。发版时按 §6.1 同步并 bump 到 v39。
+> ✅ **v39 已发布**（2026-12-11 01:20，`76c3e8b`）：界面美化 A–G 全部进了 `index.html`，
+> `proto.html` 同步成同一份内容（只差自检条），`SHELL v38 → v39`。三份 HTML 的业务代码逐字一致。
 >
-> 🎨 **界面美化：A + B + C + D + E + F 全做完，在副本 `proto-ui.html` 里**（`5cdc08e` → `e609eae` → `340a2ed` → `b84b4cb` → `3f8bf40` → `7a80e8b`）。`proto.html` / `index.html` / `sw.js` 一个字没动。
-> 线上 `https://feibi666.github.io/kashicho/proto-ui.html`（加 `?demo` 免音频看排版），跟 `proto.html` 来回切着比。
-> A = 歌词主次（当前句 21px/500，邻句 `scale(.88)` 视觉仍是原尺寸 18.5px/400、**满墨色不转灰不加粗** — 学歌要预习下一句）；
-> B = 歌单行（44px 封面 / 首字占位块、6% 墨色按下、内缩短线分隔）；C = 按钮三档 26/34/38 + 按下 `scale(.96)` + 填充式徽章；
-> D = 菜单与抽屉改半透明毛玻璃 + 12/20px 圆角；
-> E = 面层方向掰正（抬升面 `--surf` 改纯白、新增内陷面 `--surf2`、描边 `--line` 加深）；
-> F = 歌单序号左缘对齐按钮框线、面层补齐到四档（`--overlay` / `--menu` / `--scrim` + 三档阴影）、强调色收敛（读音与徽章改中性墨、选中只靠底与条）。
-> G = 底色改一条「有光」的坡（三层径向）、工具栏改乳白玻璃、整页底色跟着封面走（`7a80e8b`）；歌词 / 注音 / 释义 / 主色一律不动。
-> 详见 §5.23 / §5.24 / §5.25 / §5.26 与 §14 末节。
+> 做了什么（细节见 §5.23–§5.28）：A 歌词主次（当前句 21px/500，邻句 `scale(.88)`，**不缩小、不转灰、不加粗**，学歌要预习下一句）；
+> B 歌单行 44px 封面 + 首字占位 + 内缩分隔线；C 按钮三档 26/34/38 + 按下 `scale(.96)` + 填充式徽章；D 菜单与抽屉毛玻璃 + 12/20 圆角；
+> E 面层「抬升 = 更亮」（`--surf` 纯白 / 新增 `--surf2` 内陷 / `--line` 加深）；F 序号左缘对齐 + 四档面层 + 强调色收敛；
+> G 底色坡道（三层径向，底部沉积 `#EADFC2`）+ 乳白玻璃底栏 + 整页底色跟封面走（青封面 → `rgba(188,224,230,.78)`）。
+> 歌词 / 注音 / 释义的分区色一个没动。
+>
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -40,7 +37,7 @@
 | 美化副本 | 同上换 **`proto-ui.html`**（界面改版实验，定稿才并回 proto），`?demo` 同样可用 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
-| 当前 HEAD | `3f8bf40`（`proto-ui.html`：A 歌词主次（邻句原样）+ B 歌单行 + C 按钮徽章 + D 浮层 + E 面层方向 + F 序号/四档面层/强调色收敛）。**proto 领先 index 一个提交**：线上 proto 是新版（`f0639e7`），`index.html` 还是 v38 原生 dashed（真机会连成实线），发版时要同步并 bump `SHELL v39` |
+| 当前 HEAD | `76c3e8b`（**v39 发版**：美化全套进 `index.html`，`proto.html` 同步，`SHELL v39`）。其后只有文档提交；三份 HTML 业务代码逐字一致，`git diff --no-index --stat proto.html index.html` = **2/68**，全部落在自检条 |
 | 改完发版 | 升 `SHELL` → 语法自检 → push（挂 Clash）→ 等 1 分钟 → 抓线上核对 |
 
 用户是唯一的真实用户，真机是安卓 Chrome。**助手改不了的部分**：文件夹授权、锁屏表现、后台保活，这些只能用户自己测。
@@ -669,7 +666,7 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 
 ### 5.23 界面美化 A + B + C + D（`proto-ui.html`，2026-12-10，`5cdc08e` / `e609eae` / `340a2ed`）
 
-**文件边界**：从 `proto.html` 原样复制出 `proto-ui.html`，只改这一份。`proto.html`、`index.html`、`sw.js`、`SHELL v38` 一律没动。线上与 proto 同目录并列，真机可来回切着比；不满意直接删文件。定稿后按 §6.1 那套把 diff 并回 `proto.html`，**别在 proto-ui 上发版**。
+**文件边界**（本轮已结账）：`proto-ui.html` 是这一轮美化的实验副本，v39 发布时内容并回了 `proto.html` 与 `index.html`；现在三份业务代码逐字一致，只差自检条与 title。**之后改版式一律直接改 `proto.html`**（§6 默认口径），别再新开副本。
 
 > 同源同库名 `kashicho`：两个页面共用歌单、词典、设置、`key:<歌名>`。不用重新导歌，改坏词典也会一起坏（已决定先共享）。
 
@@ -976,7 +973,7 @@ Copy-Item proto.html index.html -Force
 
 然后补回三处：① `<title>肥嘟嘟音乐 · 原型</title>` → `<title>肥嘟嘟音乐</title>`；② 删 `#envbar` 那段 CSS（8 行）；③ 删 `<div id="envbar">` 并把 `renderEnv()` 换成只判断 `!env.hasDir` 的版本（照 `675b9ef` 抄）。
 
-验收：`git diff --no-index --stat proto.html index.html` 应只剩环境自检条那点差异——`edd08a0` 当次是 **4 insertions / 32 deletions**（title 1、`#envbar` CSS 块 8、`<div id="envbar">` 1、`renderEnv()` 主体 21，换上正式版注释+toast 4 行）。若数字明显变大，说明业务代码又分叉了，先查清楚再推。
+验收：`git diff --no-index --stat proto.html index.html` 应只剩环境自检条那点差异。历史值是 **4/32**（title 1、`#envbar` CSS 块 8、`<div id="envbar">` 1、`renderEnv()` 主体 21）；v39 起是 **2/68**，多出来的是版本戳 `BUILD`、`renderCheck()` 与 `?tint` 调试块（约 36 行）。**判据不是绝对数字，而是「差异只落在自检条相关标识上」**：`envbar|envCopy|envDemo|renderCheck|BUILD|tint` 之外还有差异，就得先查清楚再推。
 
 再补三步防漏：① `Select-String -Pattern 'envbar|envCopy|envDemo'` 必须**零命中**（否则有悬空引用）；② 抽内联 `<script>` 跑 `node --check`；③ 抓线上 `index.html` 核对 ASCII 特征串，并确认**不含** `envbar`。最后 bump `SHELL`。
 
@@ -1237,7 +1234,7 @@ python -m http.server 8765 --bind 127.0.0.1
 3. **歌词导出为 `.lrc`**（带假名/译文的扩展格式），方便导入其他播放器
 4. **Capacitor 加壳 + 原生前台服务** —— 只有这个能根治媒体通知常驻，工程量大
 
-### 界面美化：YesPlayMusic 参数提炼（A+B 已落地在 `proto-ui.html`）
+### 界面美化：YesPlayMusic 参数提炼（A–G 全部落地，v39 已上车）
 
 用户 2026-12-10 说「现在的界面有点朴素，想美化」，并选了参考 **YesPlayMusic**。
 
@@ -1339,3 +1336,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `b84b4cb` | **面层方向掰正：抬升 = 更亮**（只动 `proto-ui.html`）：`--surf` 从 `#F3F1EA`（比页底暗）改成纯白，旧值挪进新的 `--surf2`（内陷面：输入框 / 关态开关 / 列表按下）；`--line` `#E8E5DE → #E0DCD2`（白卡在暖白底上要靠描边立住）；抽屉从页底色改白（overlaySurface）；播放键与选文件夹按钮加 1px 轻投影。详见 §5.24 |
 | `3f8bf40` | **序号左缘 + 面层四档 + 强调色收敛**（只动 `proto-ui.html`）：歌单序号改左对齐，数字左缘 = 「选择音乐文件夹」框线 18px（10/12 也同一左缘，封面与分隔线不动）；`:root` 补齐 `--overlay` / `--menu` / `--scrim` / `--sh1..3` / `--shup` 与墨色 `--rt`，抽屉加朝上投影；注音与词块读音改中性墨（只有当前句的注音仍是蓝的）、「词」徽章改灰底实牌、播放列表选中行不再染蓝、按下态一律走 `--surf2` |
 | `7a80e8b` | **底色坡道 + 玻璃工具栏 + 封面取色**（只动 `proto-ui.html`）：`body` 改三层径向叠出的坡（左上白光 / 右上暖光 / 底部沉积），底部为全页最深，工具栏由此可以不配色；`.dock` 改乳白玻璃（白 .58 + blur 16），去掉 border 与投影，不再是白板；新增 `body::before` 一层的封面色（20×20 加权平均 → S .10–.38 / L .86 / a .58，mask 上淡下浓，切歌 0.7s 过渡，无封面或跨域图自动回落）。歌词 / 注音 / 释义 / 主色一个没动 |
+| `969ff96` | **自检条版本戳**（只动 `proto-ui.html`）：真机「电脑已变、手机没变」查下来是设备侧缓存（Pages 600s / jsdelivr 7 天），标题后缀不能区分版本。`#envbar` 第二行右端加 `版 12-11 00:42`（`margin-left:auto` + `--faint` + tabular-nums），也进「复制诊断信息」；`BUILD` 常量手改。详见 §5.27 |
+| `2d0e1b5` | **渲染自检行 + `?tint`**（只动 `proto-ui.html`）：手机拿到新 `BUILD` 仍是旧界面，转查渲染。第三行输出 `坡 N/3 · 玻璃 · 遮罩 · art · 视口×dpr`（数 `backgroundImage` 里的 `radial-gradient`、`CSS.supports(backdrop-filter)`、`::before` 的 `maskImage`、当前 `--art`）；`?tint` 把 `--art` 强设成蓝，用来分辨「层没画」和「画了但太淡」。**必须在 `renderEnv()` 之前设**。详见 §5.27 |
+| `f7eddf0` | **坡道加深 + 取色加浓 + 远程封面补 CORS**（只动 `proto-ui.html`）：三团径向原来用 `transparent` 收，Chrome 按透明插值把中段冲淡 —— 改同色 `rgba(r,g,b,0)` 停点，底部沉积 `#F1E7D0 → #EADFC2`、底色 `#FBF8F1`；`setArt` 从 `S:.10–.38 / L:.86 / a:.58` 放到 `S:.20–.58 / L:.82 / a:.78`，遮罩上提 `0@6% → .45@48% → 1@100%`；`artFromCover` 改 `grab(cors)` 两段式（先 `crossOrigin=anonymous`，失败再裸取），修掉图床跨域污染让远程封面永远取不到色。详见 §5.28 |
+| `76c3e8b` | **正式版上线**（`SHELL v39`）：美化 A–G + §5.28 全部并进 `index.html`（按 §6.1 剥自检条：title / `#envbar` CSS 11 行 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `renderEnv()` 主体 / `?tint` 块），`proto.html` 同步成同一份。验收 `git diff --no-index --stat proto.html index.html` = **2/68**，`envbar\|envCopy\|envDemo\|renderCheck\|BUILD\|tint` 零命中；三份 HTML 抽 `<script>` 跑 `node --check` 全过；线上 `index.html` 冒烟（390×844 dsf2）：title 无后缀、无 `#envbar`、坡 3 层、注入青色封面 → `--art rgba(188,224,230,.78)`、`::before` 同步、无横向溢出、零异常 |
