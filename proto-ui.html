@@ -1,0 +1,4425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#FBFAF7">
+<title>肥嘟嘟音乐 · 界面美化</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-title" content="肥嘟嘟音乐">
+<style>
+:root{
+  --bg:#FBFAF7; --fg:#1B1A17; --muted:#7C7870; --faint:#B3AFA6;
+  --line:#E8E5DE; --surf:#F3F1EA; --accent:#185FA5; --accent-soft:#E9F1FA;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Noto Sans CJK SC","Noto Sans SC","Noto Sans JP","Source Han Sans SC",system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;overscroll-behavior:none;
+}
+button{font-family:inherit;background:none;border:0;color:inherit;padding:0;cursor:pointer;font-size:inherit}
+.hidden{display:none!important}
+.page{position:absolute;inset:0;display:flex;flex-direction:column}
+
+/* ---------- 歌单页 ---------- */
+#list header{padding:calc(var(--safe-t) + 16px) 18px 10px;display:flex;align-items:baseline;gap:10px}
+/* 右上角「备份 / 恢复」：数据只在本机，换机或清缓存前得能整包搬走 */
+#list header .hact{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:5px 9px;flex:none}
+#list header #btnExport{margin-left:auto}
+#list h1{font-size:20px;font-weight:500;margin:0;letter-spacing:.04em}
+#list h1 span{font-size:11px;color:var(--faint);letter-spacing:0;margin-left:6px}
+/* 窄屏（360/320）标题＋副标题会撑成两行把页头抬高一截，优先保住歌单宽度 */
+@media (max-width:379px){#list h1 span{display:none}}
+.pickbtn{margin:6px 18px 12px;padding:11px 14px;border:1px solid var(--line);background:var(--surf);border-radius:10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.pickbtn[disabled]{opacity:.5}
+.songlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--safe-b) + 24px)}
+.song{display:flex;align-items:center;gap:10px;padding:11px 18px;position:relative}
+/* 按下叠一层 6% 墨色。比换成 --surf 实色轻得多，手指按住时不会整行「翻白」 */
+.song:active{background:rgba(27,26,23,.06)}
+/* 分隔线不铺满整行，只从文字左缘起一小段（列表的「高级感」几乎全靠这个细节）。
+   左缘 = 18(padding) + 18(序号) + 10(gap) + 44(封面) + 10(gap) = 100 */
+.song::after{content:"";position:absolute;left:100px;right:18px;bottom:0;height:1px;background:var(--line);pointer-events:none}
+.song:last-child::after{display:none}
+.song .n{flex:none;width:18px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+/* 封面缩略图。没有封面就把歌名首字放进占位块，底色按歌名取一个低饱和色 ——
+   不读音频、不占带宽，也能一眼分出一张张卡片，比一片灰块有生气 */
+.song .cv{flex:none;width:44px;height:44px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  font-size:16px;line-height:1;font-weight:500;color:#8A857E;background:var(--surf);border:1px solid var(--line);user-select:none}
+.song .cv img{width:100%;height:100%;object-fit:cover;display:block}
+.song .t{flex:1;min-width:0}
+/* 歌名行：两个徽章 flex:none，钉在行尾（右对齐），歌名把中间的空间占满。
+   不要改回「徽章紧跟歌名」：那样徽章的横向位置会随歌名长短上下乱跳，
+   一列歌扫下去找不到同一列；右对齐时 [✓会][词] 永远是两条竖线 */
+.song .ti{display:flex;align-items:center;gap:5px;min-width:0}
+/* 歌名 flex:1 吃满剩余宽度，放不下时自己缩到「…」；徽章永远不参与压缩 */
+.song .ti .tt{flex:1 1 auto;min-width:0;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 副标题行：左边歌手（可省略），右边累计收听时长。整行不换行、不加高 */
+.song .ar{display:flex;align-items:baseline;gap:8px;margin-top:2px;font-size:11px;color:var(--muted);min-width:0}
+.song .ar .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song .ar .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.song .badge{flex:none;font-size:10px;line-height:1.4;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px;opacity:.85}
+/* 已学会：绿色系，和蓝色的「词」徽章一眼分得开；点它能切换 */
+.song .badge.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
+.song .badge.lr:active{background:#E4F2E9}
+.empty{padding:40px 24px;text-align:center;font-size:13px;line-height:1.9;color:var(--muted)}
+.emptybtn{margin-top:14px;font-size:13px;padding:7px 16px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- 播放页 ---------- */
+/* ---------- 播放页：歌词在上，控制区整体沉底 ---------- */
+.dock{flex:none;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(27,26,23,.045)}
+.npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
+/* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
+   歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
+.npinfo .tt{flex:1;min-width:0;font-size:13px;line-height:1.45;overflow:hidden;display:-webkit-box;
+  -webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+.npinfo .tt .nm{font-weight:600;color:var(--fg)}
+.npinfo .tt .sep{color:var(--faint);font-weight:400;margin:0 2px}
+.npinfo .tt .sub{color:var(--muted);font-weight:400}
+.npinfo .st{flex:none;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.ctrl{display:flex;align-items:center;justify-content:center;gap:26px;padding:0 14px 2px;position:relative;z-index:8}
+.ctrl .back{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:23px;color:var(--muted)}
+.navbtn{flex:none;width:26px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--fg)}
+.navbtn:active{opacity:.45}
+.navbtn svg{display:block}
+/* 封面：塞在返回键「‹」和「上一首」中间那块空档里（390px 下大约 42–121）。
+   和 .back / .pside 一样绝对定位、不占 flex 流，否则居中的播放键会被顶偏。
+   左边界跟着中线走，窄屏用 max() 兜住，免得压到返回键 */
+.ctrl .cover{position:absolute;left:max(44px,calc(50% - 130px));top:50%;transform:translateY(-50%);
+  width:42px;height:42px;border-radius:6px;overflow:hidden;background:var(--surf);
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  padding:0;font-size:16px;line-height:1;color:var(--faint)}
+.ctrl .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.ctrl .cover:active{opacity:.7}
+@media (max-width:350px){.ctrl .cover{width:34px;height:34px;left:42px}}
+/* 控制行右端：已学会徽章 + 累计时长，排成一行贴右边缘。
+   绝对定位而不是塞进 flex 流，否则播放键会被顶偏、不再居中 */
+.pside{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px}
+/* 已学会：两个状态都常驻、颜色不同（灰 / 绿），右对齐所以换字不会左右跳 */
+.pside .lrn{font-size:10px;line-height:1.5;padding:1px 5px;border:1px solid var(--line);border-radius:999px;
+  color:var(--faint);background:transparent;white-space:nowrap;text-align:center;transition:color .12s,border-color .12s,background .12s}
+.pside .lrn.on{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3}
+.pstat{font-size:10px;line-height:1.3;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.play{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--surf)}
+.play::after{content:"";border-left:13px solid var(--fg);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
+.play.on::after{content:"";border:0;width:11px;height:15px;margin-left:0;border-left:4px solid var(--fg);border-right:4px solid var(--fg);box-sizing:border-box}
+
+/* 工具行：现在拆成两行——上面一行是四个「面板/开关」（全注 译 音 词 轴），
+   下面一行是播放相关的（1× 单句 选段 调轴 模式 调）。一行放不下就横滑 */
+.tools{display:flex;align-items:center;gap:6px;padding:2px 12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tools.last{padding-bottom:calc(var(--safe-b) + 8px)}
+.tools::-webkit-scrollbar{display:none}
+.tools .sp{flex:1;min-width:4px}
+.tbtn{flex:none;width:30px;height:26px;font-size:12px;line-height:1;color:var(--muted);border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.tbtn.act{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+/* 两字按钮（全注 / 全译 / 贴词 / 取轴）：字号跟旁边一样是 12px，
+   撑宽只为装下两个字，高度/圆角/边框都跟单字按钮一致 */
+.tbtn.wide{width:auto;min-width:30px;padding:0 5px}
+.pill{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap;flex:none}
+.pill.act{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.modewrap{position:relative;flex:none}
+.modewrap .car{font-size:9px;margin-left:3px;opacity:.7}
+/* 菜单挂在 #player 上而不是按钮里：工具行有 overflow-x，绝对定位的子元素会被裁掉。
+   底边按「两行工具行 + 一点空隙」算，不然会盖住上面那一行 */
+.modemenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
+.modemenu button{display:block;width:100%;text-align:left;font-size:12px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
+.modemenu button.on{color:var(--accent);background:var(--accent-soft)}
+/* 调：9 个半音档横排，右端对齐「调」那颗按钮 */
+.keymenu{position:absolute;bottom:calc(var(--safe-b) + 76px);right:12px;display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:30}
+.keymenu button{width:30px;height:28px;font-size:12px;line-height:1;border-radius:6px;color:var(--fg);font-variant-numeric:tabular-nums}
+.keymenu button.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+/* 工具行在 360 宽的老机型上很容易贴边：加一档紧凑模式，由 fitTools() 按实测宽度
+   逐行挂上（宽屏上不会触发，视觉不变） */
+.tools.cramp{gap:3px;padding-left:9px;padding-right:9px}
+.tools.cramp .tbtn{width:27px}
+.tools.cramp .tbtn.wide{width:auto;padding:0 5px}
+.tools.cramp .pill{padding:5px 6px}
+
+.seekwrap{padding:2px 12px 0;display:flex;align-items:center;gap:8px}
+/* 进度条这一行现在多了一颗「あ」：允许滑块收缩，别让 100% 宽把它顶出屏幕 */
+.seekwrap input[type=range]{flex:1 1 auto;min-width:0}
+.qbtn{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
+   关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
+   虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
+   字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮；
+   底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档。
+   **虚线不能用 border-style:dashed**：段长/间距由浏览器定（≈3px 段 3px 空），CSS 调不了，
+   在 2x/3x 的真机上密集像素一糊就连成实线了。改成内联 SVG 画一圈 stroke-dasharray，
+   段长/间距都由我们说了算（5px 段 / 4px 空）；stroke 加 vector-effect:non-scaling-stroke，
+   盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
+   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
+.tbtn.off{
+  color:#8A857E;border-color:transparent;background-color:#F5F3ED;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-size:100% 100%;
+}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-5px;border:2px solid var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+
+/* 调轴面板：整首歌的时间轴统一平移 */
+#shiftPanel{flex:none;padding:8px 12px calc(var(--safe-b) + 10px);background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;z-index:6}
+#shiftPanel .tp{display:flex;align-items:baseline;gap:8px;font-size:11px;line-height:1.5;min-width:0}
+#shiftPanel .tpn{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
+#shiftPanel .tpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
+#shiftPanel .tpr{display:flex;gap:6px}
+#shiftPanel .tpr button{flex:1;font-size:12px;padding:9px 0;border:1px solid var(--line);border-radius:9px;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
+#shiftPanel .tpr button:active{background:var(--accent-soft);border-color:var(--accent)}
+#shiftPanel .tpr button.mini{font-size:11px;color:var(--muted);padding:7px 0}
+
+/* 上下留白由 paintPad() 写成「可视高度的一半」：第一句、最后一句都能滚到正中，
+   高亮才永远是同一个高度。CSS 这里只是没算出来之前的兜底值。
+   渐隐遮罩：滚到上下边缘的句子柔一点收进去，不是被硬切一刀（24px 正好是一个字的高度） */
+.lyrics{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 8px) 0 20px;
+  --fade:24px;overflow-x:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+}
+.line{display:flex;gap:4px;padding:9px 14px 9px 12px;position:relative}
+/* 行首播放键常驻可点，点了从这句播。行高变大后三角要跟着下移，
+   否则会贴在行顶（line-height 40px、文字 21px，居中在 9.5px 处） */
+.line .tk{flex:none;width:16px;height:16px;margin-top:11px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;opacity:.22;transition:opacity .12s,transform .12s}
+.line .tk::before{content:"";width:0;height:0;border-left:7px solid var(--faint);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.line.cur .tk{opacity:.6}
+.line .tk:active{opacity:1;transform:scale(.88)}
+.line .body{flex:1;min-width:0}
+/* 歌词靠「尺度差」建立主次，不只靠一层底色 —— 原来全部 18.5px 等大、
+   只有当前句多一块浅蓝底，看着就是「朴素」。
+   做法：**所有行一律按 21px 排版**（换行点、行高都不随「是不是当前句」变化），
+   非当前句用 transform 缩到 .78。transform 不参与布局，所以换句时
+   不会有一行变高变矮把整段顶一下，长句也不会因为成为当前句而多折一行。
+   ⚠️ 别改成「只给 .line.cur 改 font-size」：那是回流，长句当场多折一行，
+   滚动位置、跟随判定、居中动画全会跟着乱（§5.18 就是被这个顶过）。
+   ⚠️ 字重也别只挂在 .cur 上：Noto CJK 的 500 与 400 字宽不同，
+   一样会让临界长度的句子重新折行。所以统一 500，当前句只靠字号 + 颜色区分。
+   注音 rt 是 .55em、释义 ::before 是 .5em，都相对这里，改一处三样一起变 */
+.line .jp{font-size:21px;line-height:40px;word-break:break-word;font-weight:500;color:var(--muted);
+  transform:scale(.78);transform-origin:0 50%;transition:transform .18s ease,color .18s ease}
+.line.cur .jp{color:var(--fg);transform:none}
+/* 窄屏（≤379，同页头那条断点）整套降一档：21px 在 320 宽会出现
+   「一行只剩两个字」的孤字折行（歩き出すよ　この街の向こうへ → 末字单独一行）。
+   19px 在 320 宽正好把 14 字的句子收进一行，主次关系照样成立 */
+@media (max-width:379px){
+  .line .jp{font-size:19px;line-height:36px}
+  .line.hasgl .jp{line-height:48px}
+  body.nogloss .line.hasgl .jp{line-height:36px}
+  .line .tk{margin-top:10px}
+}
+.line .tr{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
+.line .trc{overflow:hidden}
+.line.open .tr{grid-template-rows:1fr}
+/* 展开/收起全部译文那一下不要过渡：行高一边变、视口一边补救，看起来就是「高亮跑掉了」。
+   开关时挂上 .notrans 让高度瞬间到位，同一次操作里把当前句钉回原位 */
+#lyrics.notrans .line .tr{transition:none}
+/* 展开/收起全部译文那一下，缩放的过渡也一起关掉，跟译文高度同步到位 */
+#lyrics.notrans .line .jp{transition:none}
+/* 全曲注音开关：只藏 ruby 的 rt，正文和被注音的行距都不动，切来切去不跳版 */
+body.noruby .line rt{display:none}
+.line .tri{font-size:14px;line-height:1.6;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 1px 9px;margin:3px 0 2px}
+.line.cur{background:var(--accent-soft)}
+.line.cur::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:2px;background:var(--accent);border-radius:1px}
+/* 选段（A-B）区间：整段铺一层极淡的暖色 + 左端一条明显的暖色竖条（标段落用）。
+   区间里的「当前句」不能再用那层标准蓝底 —— 跟区间外一模一样，就看不出它在选段里，
+   尤其是 A/B 正好是当前句时最明显。这里用一层「偏暖的浅青蓝」（亮度跟暖色带接近，
+   色相往黄侧偏一点），既还是「当前句」，又一眼分得清它落在选段里；左端换暖条，竖条不断 */
+.line.ab{background:#F5F1E6}
+.line.ab::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:3px;background:#C8A24B;border-radius:1px}
+.line.ab.cur{background:#DEEDEC}
+.line.ab.cur::before{display:none}
+.line ruby{ruby-align:center}
+/* .52em → .55em：邻句整体缩到 .78，注音跟着变成 9px 左右，
+   再按原来的比例就偏小了（汉字还认得出、读音认不出） */
+.line ruby rt{font-size:.55em;color:var(--accent);letter-spacing:0;font-weight:400;user-select:none;-webkit-user-select:none;pointer-events:none}
+/* 生词释义：放在词下方，注音占上方，两边各一层，互不打架；
+   不占正文宽度、不进剪贴板。
+   点线标明释义覆盖的范围：是用户选中的整个词（含假名），不是只有汉字 */
+.line .hg{ position:relative }
+/* 线必须用伪元素画，不能给 .hg 上 border-bottom：
+   里面是 ruby，inline 盒会被拆成多个行框片段，每个片段各画一条线，
+   结果词下方出现两条线、其中一条正压在释义字上 */
+.line .hg::after{
+  content:"";
+  position:absolute;
+  left:-.04em;right:-.04em;bottom:-.12em;
+  border-bottom:2px dotted rgba(158,72,30,.92);
+  pointer-events:none;user-select:none;-webkit-user-select:none;
+}
+.line .hg::before{
+  content:attr(data-g);position:absolute;left:50%;transform:translateX(-50%);
+  /* 线在字底下方 .12em，释义再往下让开，两者不打架 */
+  top:calc(100% + .3em);
+  font-size:.5em;color:#B4643C;line-height:1;letter-spacing:0;white-space:nowrap;
+  pointer-events:none;user-select:none;-webkit-user-select:none;
+}
+/* 有释义的行要让出两处：上方 ruby 注音 + 下方释义小字。
+   正文 21px 时分到 40px 行高（上下各 9.5px 让给 rt 和释义线），
+   带释义的行再多给 12px → 52px，跟原来的 34.9 / 46 同一套比例 */
+.line.hasgl .jp{line-height:52px}
+body.nogloss .line .hg::before{display:none}
+body.nogloss .line .hg::after{display:none}
+body.nogloss .line.hasgl .jp{line-height:40px}
+
+.fab{position:absolute;right:14px;bottom:calc(var(--safe-b) + 148px);font-size:11px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);z-index:5;box-shadow:0 3px 12px rgba(27,26,23,.08)}
+
+/* ---------- 歌词录入 ---------- */
+.sheet{position:absolute;inset:0;background:rgba(20,18,15,.34);display:flex;align-items:flex-end;z-index:30}
+.sheet .inner{background:var(--bg);width:100%;border-radius:16px 16px 0 0;padding:14px 16px calc(var(--safe-b) + 14px);display:flex;flex-direction:column;gap:10px;max-height:88%}
+.sheet h2{font-size:14px;font-weight:500;margin:0}
+.sheet .hint{font-size:11px;line-height:1.6;color:var(--muted)}
+textarea{width:100%;height:34vh;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;line-height:1.75;background:#fff;color:var(--fg);resize:none;font-family:inherit}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;font-size:13px;background:#fff;color:var(--fg);font-family:inherit}
+input[type=text]::placeholder{color:var(--faint)}
+.sheet .row{display:flex;align-items:center;gap:10px}
+.sheet .row .sp{flex:1}
+.btn{font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surf)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- 封面面板里的大图预览 ---------- */
+/* 底部那颗只有 42px，看不清是不是对的那张，这里放一份 1:1 的。
+   300 是常规手机的目标尺寸；窄屏按 80vw、矮屏按 44vh 收，免得把按钮挤出面板 */
+.cvbig{flex:none;align-self:center;width:min(300px,80vw,44vh);aspect-ratio:1/1;border-radius:12px;overflow:hidden;
+  background:var(--surf);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  color:var(--faint);font-size:12px;line-height:1.4;text-align:center}
+.cvbig img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* 选图那一行：和链接输入框并列会挤成两行，所以单独一行，按钮左、说明右 */
+.cvpick{display:flex;align-items:center;gap:9px}
+.cvpick .btn{flex:none}
+.cvpick span{font-size:11px;line-height:1.4;color:var(--muted)}
+
+/* ---------- 歌名编辑 ---------- */
+.nmrow{display:flex;align-items:center;gap:8px}
+.nmrow label{flex:none;width:32px;font-size:12px;color:var(--muted)}
+.nmrow input{flex:1;min-width:0}
+#pTitle{cursor:pointer}
+
+/* ---------- 播放列表 ---------- */
+.qinner{max-height:74%;padding:12px 0 0;gap:6px}
+.qhead{display:flex;align-items:center;gap:10px;padding:0 16px 4px}
+.qhead h2{flex:none}
+.qsub{flex:1;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.qx{flex:none;width:30px;height:30px;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;margin-right:6px}
+.qlist{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--safe-b) + 12px);position:relative}
+.qrow{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);position:relative}
+.qrow:active{background:var(--surf)}
+.qrow .qn{flex:none;width:20px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.qrow .qt{flex:1;min-width:0}
+/* 歌名行跟歌单完全一套：徽章右对齐钉在行尾（不紧跟歌名，免得上下跳列） */
+.qrow .qi{display:flex;align-items:center;gap:5px;min-width:0}
+.qrow .qi .tt{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .qa{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin-top:2px;min-width:0}
+.qrow .qa .aa{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .qa .ms{flex:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.qrow .qb{flex:none;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;opacity:.85}
+.qrow .qb.lr{color:#2E7D4F;border-color:#9CCBAF;background:#F1F8F3;opacity:1}
+.qrow.on{background:var(--accent-soft)}
+.qrow.on .qn{color:var(--accent)}
+.qrow.on .qi{color:var(--accent)}
+.qrow.on::before{content:"";position:absolute;left:3px;top:10px;bottom:10px;width:2px;background:var(--accent);border-radius:1px}
+
+/* ---------- 遮罩 / toast ---------- */
+#mask{position:fixed;inset:0;background:rgba(251,250,247,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:60;font-size:13px;color:var(--muted);text-align:center;padding:24px;line-height:1.7}
+.spin{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 90px);transform:translateX(-50%);background:rgba(27,26,23,.88);color:#fff;font-size:12px;line-height:1.5;padding:8px 14px;border-radius:8px;max-width:80%;text-align:center;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+
+/* ---------- 环境自检条（原型专用） ---------- */
+#envbar{margin:0 18px 10px;padding:9px 11px;border-radius:9px;background:var(--surf);border:1px solid var(--line);font-size:11px;line-height:1.6;color:var(--muted)}
+#envbar b{color:var(--fg);font-weight:500}
+#envbar .ok{color:#2E7D45}
+#envbar .bad{color:#B3261E}
+#envbar .l2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#envbar .l2 button{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+.envrow{display:flex;gap:8px;align-items:center}
+
+/* ---------- 查词浮层 ---------- */
+.wsline{font-size:15px;line-height:1.9;color:var(--fg);border-left:2px solid var(--line);padding-left:9px}
+.wswords{display:flex;flex-wrap:wrap;gap:7px;max-height:38vh;overflow-y:auto;padding:2px 0 4px}
+.wchip{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;min-width:44px}
+.wchip .wt{font-size:15px;line-height:1.25;color:var(--fg)}
+/* 原文是活用形时补一行「＝字典形」：释义挂字典形，不写清楚会以为标错词了 */
+.wchip .wl{font-size:9px;line-height:1.1;color:var(--faint);white-space:nowrap}
+.wchip .wl:empty{display:none}
+.wchip .wr{font-size:10px;line-height:1.2;color:var(--accent);min-height:12px}
+.wchip:active{background:var(--accent-soft);border-color:var(--accent)}
+.wshint{font-size:12px;color:var(--muted);padding:6px 0}
+.wstabs{display:flex;gap:6px;padding:0 0 2px}
+.wstabs button{font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.wstabs button.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+/* 断句：一个字一个可点间隙，点一下就在这里切开。词内的字贴着，一眼能看出「一个词」到哪
+   为止；带 (かな) 的整块是原子，下面画一道虚线，表示它不能被切 */
+.wswords.asSeg{display:block;max-height:none;padding:2px 0 6px}
+.segbox{display:flex;flex-wrap:wrap;align-items:flex-end;font-size:17px;line-height:1.5;color:var(--fg);padding:11px 3px;border:1px solid #E6D5CB;background:#FBF6F2;border-radius:10px}
+.segbox .sw{padding:3px 0}
+.segbox .sw.rz{border-bottom:1px dashed #D6BFAF;padding-bottom:2px}
+.segbox .sk{flex:none;width:6px;height:1.5em;margin:0 -2px;padding:0;border:0;background:none;position:relative}
+/* 间隙看着窄（词内几乎贴着），但点击区要撑到 14px 宽，否则手指点不中。
+   用不占布局的伪元素扩，不影响字距 —— 6px 的按钮直接点是真机上的灾难 */
+.segbox .sk::before{content:"";position:absolute;left:-4px;right:-4px;top:0;bottom:0}
+.segbox .sk::after{content:"";position:absolute;left:50%;top:26%;bottom:22%;width:1px;background:rgba(120,90,70,.13);transform:translateX(-50%);border-radius:1px}
+/* 切开的间隙要比词内宽：靠这个宽度差，一眼看出一个词到哪为止，不用读字 */
+.segbox .sk.on{width:11px}
+.segbox .sk.on::after{width:2px;top:10%;bottom:8%;background:var(--accent)}
+.segbox .sk:active::after{background:var(--accent);width:2px}
+.segtools{display:flex;align-items:center;gap:8px;padding:2px 0 2px;font-size:11px;color:var(--muted)}
+.segtools .grow{flex:1}
+.segtools button{font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--fg)}
+/* 断句模式下上面那句原文是重复的（下面就是逐字的同一句），收起来省高度 */
+#wordSheet.tseg .wsline{display:none}
+.wchip.sel{border-color:#B4643C;background:#FBF1EC}
+.wchip .wd{font-size:9px;color:#B4643C;line-height:1;min-height:9px}
+/* 释义行拆成上下两层：上面词+输入框+存删，下面「适用全部歌曲」勾选框。
+   和注音行(.rdrow)同一套做法——窄屏一行塞不下 */
+.glrow{display:flex;flex-direction:column;gap:6px;padding:7px;border:1px solid #E6D5CB;background:#FBF6F2;border-radius:10px}
+.glrow .gltop{display:flex;align-items:center;gap:7px;min-width:0}
+.glrow .glw{flex:none;font-size:14px;color:#B4643C;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 这条释义是从哪一层来的：本歌 / 全部。删了还留着的时候，用户得知道为什么 */
+.glrow .glsc{flex:none;font-size:9px;line-height:1;padding:2px 4px;border-radius:4px;color:#B4643C;border:1px solid #E6D5CB;background:#fff}
+.glrow .glsc:empty{display:none}
+.glrow input{flex:1;min-width:0;height:34px;font-size:13px}
+.glrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.glrow .glopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:0 2px;user-select:none}
+/* 上面 .glrow input 的 height:34px 会把复选框也拉高，这里按元素压回来 */
+.glrow .glopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:#B4643C}
+/* 注音行：蓝色系，和赭橙的释义行一眼分得开。
+   窄屏放不下一行（词 + 自动读音 + 输入框 + 两个按钮），所以拆成上下两行 */
+.rdrow{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #C9DCEE;background:#F3F8FD;border-radius:10px}
+.rdline{display:flex;align-items:center;gap:7px;min-width:0}
+.rdrow .rdw{flex:none;font-size:14px;color:var(--accent);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdrow .rda{flex:1;min-width:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdrow input{flex:1;min-width:0;height:34px;font-size:13px}
+.rdrow button{flex:none;font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.rdrow .rdopt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:1px 0 0 2px;user-select:none}
+/* 上面那条 .rdrow input 会把复选框也拉成 34px 高，这里单独压回来 */
+.rdrow .rdopt input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:var(--accent)}
+/* 人工改过的读音，加下划线标记，一眼看出哪些不是自动的 */
+.wchip .wr.man{text-decoration:underline;text-underline-offset:2px}
+</style>
+</head>
+<body>
+
+<!-- ========== 歌单 ========== -->
+<div id="list" class="page">
+  <header><h1>肥嘟嘟音乐<span>假名注音 · 逐句译文</span></h1>
+    <button class="hact" id="btnExport">备份</button>
+    <button class="hact" id="btnImport">恢复</button>
+  </header>
+  <div id="envbar">检测中…</div>
+  <button class="pickbtn" id="pickDir">选择音乐文件夹</button>
+  <button class="pickbtn hidden" id="tempPick">临时选几首歌（本机不记住）</button>
+  <div class="songlist" id="songs">
+    <div class="empty">还没有歌曲。<br>点上面的按钮，把放歌的文件夹授权给它。</div>
+  </div>
+</div>
+
+<!-- ========== 播放 ========== -->
+<div id="player" class="page hidden">
+  <div class="lyrics" id="lyrics"></div>
+
+  <div id="shiftPanel" class="hidden">
+    <div class="tp"><span class="tpn" id="shVal">±0.00s</span><span class="tpt" id="shHint">整首歌的时间轴统一平移</span></div>
+    <div class="tpr">
+      <button data-d="-0.1">−0.10s</button>
+      <button data-d="-0.05">−0.05s</button>
+      <button data-d="0.05">+0.05s</button>
+      <button data-d="0.1">+0.10s</button>
+    </div>
+    <div class="tpr">
+      <button class="mini" id="shZero">清零</button>
+      <button class="mini" id="shDone">完成</button>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="npinfo">
+      <div class="tt" id="pTitle">—</div>
+      <div class="st" id="pTime">0:00 / 0:00</div>
+    </div>
+    <div class="seekwrap"><input type="range" id="seek" min="0" max="10000" value="0" step="1"><button class="qbtn hidden" id="qBtn">0/0</button></div>
+    <div class="ctrl">
+      <button class="back" id="back" aria-label="返回歌单">‹</button>
+      <button class="cover" id="pCover" aria-label="封面，点一下换">
+        <span id="pCoverPh">♪</span><img id="pCoverImg" alt="" class="hidden">
+      </button>
+      <button class="navbtn" id="btnPrev" aria-label="上一首"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M19 5.5v13L9.5 12z" fill="currentColor"/><rect x="5" y="5" width="2.3" height="14" rx="0.9" fill="currentColor"/></svg></button>
+      <button class="play" id="btnPlay"></button>
+      <button class="navbtn" id="btnNext" aria-label="下一首"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 5.5v13L14.5 12z" fill="currentColor"/><rect x="16.7" y="5" width="2.3" height="14" rx="0.9" fill="currentColor"/></svg></button>
+      <div class="pside">
+        <button class="lrn" id="pLearned" aria-label="标记已学会">学习中</button>
+        <div class="pstat" id="pStat"></div>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="tbtn wide" id="btnRuby" aria-label="全曲注音开关" aria-pressed="true">全注</button>
+      <button class="tbtn wide" id="btnTr">全译</button>
+      <button class="tbtn wide" id="btnLyric">贴词</button>
+      <button class="tbtn wide" id="btnNet">取轴</button>
+    </div>
+    <div class="tools last">
+      <button class="pill" id="btnRate">1×</button>
+      <button class="pill" id="btnLoop">单句</button>
+      <button class="pill" id="btnAb">选段</button>
+      <button class="pill" id="btnTiming">调轴</button>
+      <button class="pill" id="btnMode">列表循环<span class="car">▾</span></button>
+      <button class="pill" id="btnKey">音调</button>
+    </div>
+  </div>
+
+  <div class="modemenu hidden" id="modeMenu">
+    <button data-m="list">列表循环</button>
+    <button data-m="one">单曲循环</button>
+    <button data-m="shuffle">随机播放</button>
+  </div>
+
+  <div class="keymenu hidden" id="keyMenu"></div>
+
+  <button class="fab hidden" id="fab">回到当前句</button>
+</div>
+
+<!-- ========== 查词 ========== -->
+<div class="sheet hidden" id="wordSheet">
+  <div class="inner">
+    <h2>查词 / 生词</h2>
+    <div class="wstabs" id="wsTabs">
+      <button data-t="seg">断句</button>
+      <button data-t="copy" class="on">复制</button>
+      <button data-t="read">注音</button>
+      <button data-t="gloss">释义</button>
+    </div>
+    <div class="wsline" id="wsText"></div>
+    <div class="wswords" id="wsWords"></div>
+    <div class="segtools hidden" id="segTools">
+      <span id="segCount"></span>
+      <span class="grow"></span>
+      <button id="segAuto">还原自动</button>
+    </div>
+    <div class="glrow hidden" id="glRow">
+      <div class="gltop">
+        <span class="glw" id="glWord"></span>
+        <span class="glsc" id="glScope"></span>
+        <input id="glInput" type="text" maxlength="24" placeholder="中文释义，如：开花">
+        <button id="glSave">存</button>
+        <button id="glDel">删</button>
+      </div>
+      <label class="glopt"><input type="checkbox" id="glAll"><span>适用全部歌曲</span></label>
+    </div>
+    <div class="rdrow hidden" id="rdRow">
+      <div class="rdline">
+        <span class="rdw" id="rdWord">选一个词</span>
+        <span class="rda" id="rdAuto"></span>
+      </div>
+      <div class="rdline">
+        <input id="rdInput" type="text" maxlength="24" placeholder="假名或任意标注，如 さく / か～け / そ ら">
+        <button id="rdSave">存</button>
+        <button id="rdDel">删</button>
+      </div>
+      <label class="rdopt"><input type="checkbox" id="rdAll"><span>同时套用到其他歌</span></label>
+    </div>
+    <div class="hint" id="wsHint">点一个词 = 复制它（只有原文，不带假名）。假名给你看，不进剪贴板。</div>
+    <div class="row">
+      <button class="btn" id="wsCopyLine">复制整句</button>
+      <span class="sp"></span>
+      <button class="btn primary" id="wsClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 粘贴歌词 ========== -->
+<div class="sheet hidden" id="sheet">
+  <div class="inner">
+    <h2>粘贴歌词</h2>
+    <div class="hint">从网易云把歌词复制出来整段贴进来（日文行、中文行交替即可）。<br>想连时间轴一起要，先点右上角「轴」贴链接取一次；不带时间轴也能用，之后可以「调轴」整体对齐。</div>
+    <textarea id="lyrInput" placeholder="例：
+[00:12.34]夜明けの風が　窓を叩く
+[00:12.34]黎明的风　敲着窗"></textarea>
+    <div class="row">
+      <span class="sp"></span>
+      <button class="btn" id="btnCancel">取消</button>
+      <button class="btn primary" id="btnSave">存下</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="qSheet">
+  <div class="inner qinner">
+    <div class="qhead">
+      <h2>播放列表</h2>
+      <span class="qsub" id="qSub"></span>
+      <button class="qx" id="qClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="qlist" id="qList"></div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="impSheet">
+  <div class="inner">
+    <h2>导入备份</h2>
+    <div class="hint" id="impHint">正在读…</div>
+    <div class="row">
+      <button class="btn" id="impCancel">取消</button>
+      <span class="sp"></span>
+      <button class="btn" id="impSkip">跳过同名</button>
+      <button class="btn primary" id="impOver">覆盖同名</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="impPick" accept=".json,application/json" class="hidden">
+
+<div class="sheet hidden" id="ntSheet">
+  <div class="inner">
+    <h2>从网易云取时间轴与译文</h2>
+    <div class="hint">在网易云里点「分享 → 复制链接」，把链接整段贴进来；链接里带 <code>id=数字</code> 就行，也可以直接填数字。<br>网易云上有这篇的译文就一起带过来，没有就只取时间轴。</div>
+    <input type="text" id="ntInput" placeholder="https://music.163.com/song?id=1409311773" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="hint" id="ntStatus"></div>
+    <div class="row">
+      <span class="sp"></span>
+      <button class="btn" id="ntCancel">取消</button>
+      <button class="btn primary" id="ntGo">取时间轴与译文</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="nameSheet">
+  <div class="inner">
+    <h2>歌名 / 歌手 / 出处</h2>
+    <div class="hint">出处填作品名（动画、影视、游戏都行），<b>留空就不显示括号</b>。保存后播放页标题、歌单、播放列表、锁屏会一起变。</div>
+    <div class="nmrow"><label>歌名</label><input type="text" id="nmTitle" maxlength="40" placeholder="留空则用文件名" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>歌手</label><input type="text" id="nmArtist" maxlength="30" placeholder="可空" autocomplete="off" spellcheck="false"></div>
+    <div class="nmrow"><label>出处</label><input type="text" id="nmFrom" maxlength="20" placeholder="动漫 / 影视，可空" autocomplete="off" spellcheck="false"></div>
+    <div class="row">
+      <button class="btn" id="nmReset">还原</button>
+      <span class="sp"></span>
+      <button class="btn" id="nmCancel">取消</button>
+      <button class="btn primary" id="nmSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet hidden" id="coverSheet">
+  <div class="inner">
+    <h2>封面</h2>
+    <div class="hint">文件里自带封面（ncm / mp3 / flac）会自动显示，这里只是补那些没有的，或者换成你想要的。<br>从相册选一张图，或者贴网易云这首歌的分享链接、直接填歌曲 ID。</div>
+    <div class="cvbig" id="cvBig"><img id="cvBigImg" alt="" class="hidden"><span id="cvBigPh">还没有封面</span></div>
+    <div class="cvpick">
+      <button class="btn" id="cvPick">从相册选图</button>
+      <span>裁成正方形，只换这一首</span>
+    </div>
+    <input type="file" id="cvFile" accept="image/*" class="hidden">
+    <div class="nmrow"><label>链接</label><input type="text" id="cvInput" placeholder="https://music.163.com/song?id=…" autocomplete="off" spellcheck="false"></div>
+    <div class="hint" id="cvStatus"></div>
+    <div class="row">
+      <button class="btn" id="cvDrop">清掉封面</button>
+      <span class="sp"></span>
+      <button class="btn" id="cvCancel">取消</button>
+      <button class="btn primary" id="cvGo">取封面</button>
+    </div>
+  </div>
+</div>
+
+<div id="mask" class="hidden"><div class="spin"></div><div id="maskText">准备中…</div></div>
+<div id="toast"></div>
+<audio id="au" preload="metadata" playsinline></audio>
+
+<script>
+"use strict";
+/* ================= 基础工具 ================= */
+const $ = s => document.querySelector(s);
+const au = $('#au');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KANA = /[\u3040-\u309F\u30A0-\u30FF]/;
+const KANJI = /[\u4E00-\u9FFF\u3005\u3006\u3400-\u4DBF]/;
+const AUDIO_EXT = /\.(mp3|flac|m4a|aac|ogg|oga|opus|wav|weba|ncm)$/i;
+
+let toastTimer;
+function toast(msg, ms){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), ms||2200);
+}
+function mask(on, text){
+  const m = $('#mask');
+  if(text) $('#maskText').textContent = text;
+  m.classList.toggle('hidden', !on);
+}
+function fmt(s){
+  if(!isFinite(s)) return '0:00';
+  s = Math.max(0, Math.floor(s));
+  return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+}
+
+/* ================= IndexedDB ================= */
+const DB = (()=>{
+  let p = null;
+  function open(){
+    if(!p) p = new Promise((res, rej)=>{
+      const r = indexedDB.open('kashicho', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return p;
+  }
+  async function tx(mode, fn){
+    const db = await open();
+    return new Promise((res, rej)=>{
+      const t = db.transaction('kv', mode), st = t.objectStore('kv');
+      const r = fn(st);
+      /* 读：把请求结果带出来；写：完成即 true（put/delete 的 result 无意义） */
+      t.oncomplete = () => res(mode === 'readonly' ? (r && 'result' in r ? r.result : undefined) : true);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error || new Error('事务中止'));
+    });
+  }
+  function withTimeout(p, ms, fb){
+    return Promise.race([p.catch(() => fb), new Promise(r => setTimeout(() => r(fb), ms))]);
+  }
+  /* 存储不是必需品：任何一步卡住都不能把界面拖死，超时就当失败继续走 */
+  return {
+    get: k => withTimeout(tx('readonly', st => st.get(k)), 2500, undefined),
+    set: (k,v) => withTimeout(tx('readwrite', st => st.put(v,k)), 4000, undefined),
+    del: k => withTimeout(tx('readwrite', st => st.delete(k)), 4000, undefined),
+    /* 列全部键：「同时套用到其他歌」要遍历所有 lyr: 记录 */
+    keys: () => withTimeout(tx('readonly', st => st.getAllKeys()), 2500, [])
+  };
+})();
+
+/* ================= 分词 / 注音 ================= */
+/* 词典构建全部放在 Worker 里：kuromoji 构建 17MB 词典是同步 CPU 密集操作，
+   留在主线程浏览器会弹「此页面没有响应」。主线程只负责发文本、收 token。 */
+let dictWorker = null;
+let workerReady = null;
+let msgSeq = 0;
+const pendingTokens = new Map();
+
+function startDictWorker(){
+  if(workerReady) return workerReady;
+  /* 带版本参数：Service Worker 是缓存优先的，URL 不变就会一直吐旧版脚本，
+     导致看起来「Worker 什么都不做」 */
+  dictWorker = new Worker('./dict-worker.js?v=13');
+  workerReady = new Promise((res, rej)=>{
+    let settled = false;
+    let lastStep = '启动';
+    let lastAt = Date.now();
+    /* 看门狗：Worker 静默挂起时不会有任何 onerror，只能靠「多久没进展」判断。
+       下载阶段每个分片都会上报，所以 75 秒没动静才是真卡住 */
+    const hb = setInterval(()=>{
+      if(settled){ clearInterval(hb); return; }
+      if(Date.now() - lastAt > 75000){
+        clearInterval(hb);
+        settled = true;
+        console.warn('[词典] 75 秒无进展，判定 Worker 卡死 @ ' + lastStep);
+        rej(new Error('WORKER_STALL @ ' + lastStep));
+      }
+    }, 3000);
+    const done = (fn, arg)=>{
+      if(settled) return;
+      settled = true; clearInterval(hb);
+      fn(arg);
+    };
+
+    dictWorker.onmessage = (e)=>{
+      const d = e.data || {};
+      if(d.type === 'step'){
+        lastStep = d.step + (d.detail ? ' — ' + d.detail : '');
+        lastAt = Date.now();
+        console.log('[词典] ' + lastStep);
+        const mt = document.getElementById('maskText');
+        const mk = document.getElementById('mask');
+        if(mt && mk && !mk.classList.contains('hidden')){
+          mt.textContent = '正在准备注音词典\n' + lastStep;
+        }
+        return;
+      }
+      if(d.type === 'ready'){ console.log('[词典] 就绪'); done(res); return; }
+      if(d.type === 'fatal'){ console.error('[词典] 失败: ' + d.message); done(rej, new Error(d.message || '词典加载失败')); return; }
+      if(d.type === 'tokens'){
+        const p = pendingTokens.get(d.id);
+        if(p){ pendingTokens.delete(d.id); p.res(d.tokens); }
+        return;
+      }
+      if(d.type === 'error'){
+        const p = pendingTokens.get(d.id);
+        if(p){ pendingTokens.delete(d.id); p.rej(new Error(d.message || '分词失败')); }
+      }
+    };
+    dictWorker.onerror = (e)=>{
+      const err = new Error((e && e.message) || 'Worker 加载失败');
+      console.error('[词典] Worker 报错: ' + err.message);
+      if(!settled){ settled = true; clearInterval(hb); rej(err); }
+      for(const [, p] of pendingTokens) p.rej(err);
+      pendingTokens.clear();
+    };
+    dictWorker.postMessage({ type: 'init' });
+  });
+  return workerReady;
+}
+
+/* 向 Worker 要分词结果，返回 Promise<token[]> */
+function workerTokenize(text){
+  return new Promise((res, rej)=>{
+    const id = ++msgSeq;
+    pendingTokens.set(id, { res, rej });
+    dictWorker.postMessage({ type: 'tokenize', text, id });
+  });
+}
+
+/* ---------- 主线程兜底 ----------
+   Worker 万一不可用（老浏览器 / 被策略拦），退回主线程构建。
+   代价是会短暂卡住界面，但保证一定能出注音。
+   词典路径必须是相对路径：kuromoji 用 path.join 拼地址，绝对 URL 会被压成 https:/ 而 404。
+   快源由 Service Worker 在 ./dict/ 这层代理。 */
+const DICT_PATH = './dict/';
+let mainTok = null;
+let useMainTok = false;
+let dictReady = false;
+
+function loadScript(src){
+  return new Promise((res, rej)=>{
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = ()=>rej(new Error('kuromoji.js 加载失败'));
+    document.head.appendChild(s);
+  });
+}
+async function buildOnMainThread(){
+  if(mainTok) return mainTok;
+  if(!window.kuromoji) await loadScript('./kuromoji.js');
+  mainTok = await new Promise((res, rej)=>{
+    window.kuromoji.builder({ dicPath: DICT_PATH }).build((err, t)=> err ? rej(err) : res(t));
+  });
+  return mainTok;
+}
+
+async function getTokenizer(){
+  if(dictReady) return;
+  const already = !$('#mask').classList.contains('hidden');
+  if(!already) mask(true, '正在准备注音词典\n首次约 17MB，只下一次，之后走本地缓存');
+  try{
+    try{
+      /* 超时由 startDictWorker 内部的看门狗负责，这里只等结果 */
+      await startDictWorker();
+    }catch(e){
+      /* Worker 挂了或不吭声 → 换主线程，慢但一定成 */
+      console.warn('[词典] 转主线程兜底，原因: ' + ((e && e.message) || e));
+      try{ if(dictWorker) dictWorker.terminate(); }catch(_){}
+      dictWorker = null; workerReady = null;
+      mask(true, '正在准备注音词典\n（界面可能短暂无响应，请点「等待」）');
+      await buildOnMainThread();
+      useMainTok = true;
+      console.log('[词典] 主线程构建完成');
+    }
+    dictReady = true;
+  }finally{
+    if(!already) mask(false);
+  }
+}
+
+function tokenizeText(text){
+  if(useMainTok && mainTok) return Promise.resolve(mainTok.tokenize(text) || []);
+  return workerTokenize(text);
+}
+const kata2hira = s => s.replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const hira2kata = s => s.replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
+/* 分词器在数词、熟字训上会拆错或读错，用例外表兜住；用户可自行追加 */
+const BUILTIN_DICT = {
+  '一人': 'ひとり', '二人': 'ふたり', '一昨日': 'おととい', '今朝': 'けさ',
+  '大人': 'おとな', '今日': 'きょう', '明日': 'あした', '昨日': 'きのう',
+  '一緒': 'いっしょ', '一番': 'いちばん', '上手': 'じょうず', '下手': 'へた',
+  '今度': 'こんど', '子供': 'こども', '眼鏡': 'めがね'
+};
+let DICT = Object.assign({}, BUILTIN_DICT);
+
+/* 例外表是「每首歌一份」，不跨歌共用：同一个词在不同歌里读音可能不同 */
+function parseDict(txt){
+  const o = {};
+  for(const r of String(txt || '').split(/\r?\n/)){
+    const p = r.trim().split(/[\s\u3000,，]+/).filter(Boolean);
+    if(p.length >= 2 && p[0]) o[p[0]] = p[1];
+  }
+  return o;
+}
+
+function applyDict(txt){
+  const o = parseDict(txt);
+  DICT = Object.assign({}, BUILTIN_DICT, o);
+  return Object.keys(o).length;
+}
+
+/* 把连续几个词元合并成一个词，命中例外表就整体标一个 ruby */
+function mergeTokens(tks){
+  const out = [];
+  for(let i = 0; i < tks.length; i++){
+    let hit = false;
+    for(let len = 3; len >= 1 && !hit; len--){
+      if(i + len > tks.length) continue;
+      let surf = '';
+      for(let k = 0; k < len; k++) surf += tks[i+k].surface_form;
+      const rd = DICT[surf];
+      if(rd){
+        out.push({ surface_form: surf, reading: hira2kata(rd), pronunciation: hira2kata(rd) });
+        i += len - 1;
+        hit = true;
+      }
+    }
+    if(!hit) out.push(tks[i]);
+  }
+  return out;
+}
+
+function wholeRuby(pre, s, rt, suf){
+  return esc(pre) + '<ruby>' + esc(s) + '<rt>' + esc(rt) + '</rt></ruby>' + esc(suf);
+}
+
+/* 只给汉字标假名，假名原样留着（用户明确要求）：
+   立ち尽くす(たちつくす) → 立[た]ち尽[つ]くす、売り場(うりば) → 売[う]り場[ば]。
+   做法：先剥首尾送假名，再把剩下的「汉字/假名」交替段用假名当锚点切读音。
+   对不齐就退回整词一个 ruby —— 宁可标得糙，也不能把音标到别的字头上。 */
+function rubyHtml(surf, rt, force){
+  /* 底线一：读音跟原文一模一样，标了等于没标（手动标过的也一样，直接当没注） */
+  if(!rt || rt === surf) return esc(surf);
+  /* 底线二：整词没有汉字就没有可注音的字。以前只有部分调用点挡了这一条，
+     挂了释义或手动注音的那条路会漏过去，于是「かけがえのない」被注了一遍原文 */
+  if(!force && !KANJI.test(surf)) return esc(surf);
+  let s = surf, pre = '', suf = '';
+  const mTail = s.match(/[\u3040-\u309F]+$/);
+  if(mTail){
+    const t = mTail[0];
+    if(rt.length > t.length && rt.endsWith(t)){ suf = t; s = s.slice(0, s.length - t.length); rt = rt.slice(0, rt.length - t.length); }
+  }
+  const mHead = s.match(/^[\u3040-\u309F]+/);
+  if(mHead){
+    const h = mHead[0];
+    if(rt.length > h.length && rt.startsWith(h)){ pre = h; s = s.slice(h.length); rt = rt.slice(h.length); }
+  }
+  if(!s || !rt) return esc(surf);
+
+  const segs = [];
+  for(let i = 0; i < s.length; ){
+    const k = KANJI.test(s[i]);
+    let j = i + 1;
+    while(j < s.length && KANJI.test(s[j]) === k) j++;
+    segs.push({ k, t: s.slice(i, j) });
+    i = j;
+  }
+  /* 整段都是汉字（大人 / 日本語 / 時々）就整体标，本来就是对的 */
+  if(!segs.some(g => !g.k)) return wholeRuby(pre, s, rt, suf);
+
+  let r = 0, html = '';
+  for(let n = 0; n < segs.length; n++){
+    const g = segs[n];
+    if(g.k){
+      const nx = segs[n + 1];
+      let cut = rt.length;
+      if(nx){
+        /* 本段至少留一个音，再往后面找下一个假名锚点 */
+        cut = rt.indexOf(nx.t, r + 1);
+        if(cut < 0) cut = rt.indexOf(nx.t, r);
+      }
+      if(cut < 0) return wholeRuby(pre, s, rt, suf);
+      const rd = rt.slice(r, cut);
+      if(!rd) return wholeRuby(pre, s, rt, suf);
+      html += '<ruby>' + esc(g.t) + '<rt>' + esc(rd) + '</rt></ruby>';
+      r = cut;
+    } else {
+      if(rt.slice(r, r + g.t.length) !== g.t) return wholeRuby(pre, s, rt, suf);
+      html += esc(g.t);
+      r += g.t.length;
+    }
+  }
+  if(r !== rt.length) return wholeRuby(pre, s, rt, suf);
+  return esc(pre) + html + esc(suf);
+}
+
+/* 把读音按送假名规则拆到汉字上：咲く→咲[さ]く、大人→大人[おとな]
+   force：这条读音是用户手标上去的，允许挂在全假名的词上（记连读、标节奏都靠它） */
+function rubyWrap(surf, reading, force){
+  if(!reading || reading === '*') return esc(surf);
+  if(!force && !KANJI.test(surf)) return esc(surf);
+  const rt = kata2hira(reading);
+  if(!rt || rt === surf) return esc(surf);
+  return rubyHtml(surf, rt, force);
+}
+
+/* ================= 生词释义 / 人工注音 ================= */
+/* 释义分两层：
+   ① 本歌层 —— 写在歌词记录里 rec.gloss = { "立ち尽くす": "伫立不动" }，默认就往这里写
+   ② 全局层 —— DB 键 gloss，勾了「适用全部歌曲」才升上来，所有歌（含以后新加的）都认
+   查的时候本歌层优先。早期版本只有全局层，那批数据照旧生效，不用迁移 */
+let GLOSS = {};
+async function loadGloss(){
+  const g = await DB.get('gloss').catch(()=>null);
+  GLOSS = (g && typeof g === 'object') ? g : {};
+}
+
+/* 本歌自己标的那一条 */
+function songGloss(lemma){
+  const m = cur && cur.rec && cur.rec.gloss;
+  const v = m && m[lemma];
+  return (typeof v === 'string') ? v : '';
+}
+/* 写/删本歌层。这首歌还没有歌词记录时没地方存，返回 false 让调用方退回全局层 */
+async function setSongGloss(lemma, v){
+  if(!cur || !cur.rec) return false;
+  const m = cur.rec.gloss || (cur.rec.gloss = {});
+  if(v) m[lemma] = v; else delete m[lemma];
+  if(!Object.keys(m).length) delete cur.rec.gloss;
+  return await persistRec();
+}
+
+/* 查这个词的释义：本歌层 > 全局层（先认字典形，再认原文，兼容早期按 surface 存的数据）。
+   分词器给的 basic_form 才是词典里的那个词——立ち尽くし/立ち尽くした/立ち尽くして
+   全都指回「立ち尽くす」，所以释义挂它，一个词条管住全部活用形 */
+function glossOf(tk){
+  if(!tk) return '';
+  /* 同时认分词 token（surface_form/basic_form）和查词卡片的词条（t/lemma）两种形状 */
+  const surf = tk.surface_form || tk.t || '';
+  const lemma = tk.basic_form || tk.lemma || surf;
+  return songGloss(lemma) || GLOSS[lemma] || GLOSS[surf] || '';
+}
+/* 这条释义是从哪一层读出来的：'song' 本歌 / 'all' 全部 / '' 没有。
+   卡片上要标出来，否则用户删了本歌的、发现词还带着释义，会以为没删掉 */
+function glossScope(tk){
+  if(!tk) return '';
+  const surf = tk.surface_form || tk.t || '';
+  const lemma = tk.basic_form || tk.lemma || surf;
+  if(songGloss(lemma)) return 'song';
+  if(GLOSS[lemma] || GLOSS[surf]) return 'all';
+  return '';
+}
+function lemmaOf(tk){
+  return (tk && (tk.basic_form || tk.surface_form)) || '';
+}
+
+/* 释义块的「活用尾巴」：助动词（た/たい/ない/れる…）和接续助词（て/で/ながら/たら/ても）。
+   吃到这些为止，是为了让「立ち尽くし」+「た」整块带下划线，而不是被切成两截。
+   格助词（を/が/に/へ/と）不吃——否则「君の」会被并成一块；
+   非自立动词（いる/しまう/おく）也不吃——那是「〜ている」这类语法，属于另一层，不该塞进词义 */
+const TAIL_CONJ = { 'て': 1, 'で': 1, 'ちゃ': 1, 'じゃ': 1, 'ながら': 1, 'たら': 1, 'ても': 1, 'ば': 1 };
+function isTail(tk){
+  if(!tk) return false;
+  if(tk.pos === '助動詞') return true;
+  return tk.pos === '助詞' && !!TAIL_CONJ[tk.surface_form];
+}
+
+/* 人工注音跟着歌走：存在这首歌自己的歌词记录里 cur.rec.read = { 词形: 假名 }。
+   多音词在不同歌里读音不同（咲く 有的唱 さく、有的唱 えむ），按词形全局存会串味，
+   所以不共用、只归本歌。优先级高于分词器给的读音。 */
+function readOf(surf){
+  const m = cur && cur.rec && cur.rec.read;
+  const v = m && m[surf];
+  return (typeof v === 'string' && v.trim()) ? v.trim() : '';
+}
+/* 写/删都直接落到这首歌的记录上，返回是否写进存储 */
+async function setRead(surf, v){
+  if(!cur || !cur.rec) return false;
+  const m = cur.rec.read || (cur.rec.read = {});
+  if(v) m[surf] = v; else delete m[surf];
+  if(!Object.keys(m).length) delete cur.rec.read;
+  return await persistRec();
+}
+
+/* 勾「同时套用到其他歌」：把这个词形和读音复制进其它已经有歌词的歌。
+   只填空档 —— 别人已经标过、且读音不同的那几首不覆盖，
+   多音词正是靠各自标注区分，硬盖会把那边的心血毁掉。
+   另外只写到歌词里确实出现这个词的歌，免得每首都塞一堆用不上的条目 */
+async function applyReadAll(surf, v){
+  let wrote = 0, kept = 0;
+  try{
+    const keys = (await DB.keys().catch(() => [])).filter(k => typeof k === 'string' && k.indexOf('lyr:') === 0);
+    const others = keys.filter(k => !cur || k !== 'lyr:' + cur.name);
+    const recs = await Promise.all(others.map(k => DB.get(k).catch(() => null)));
+    await Promise.all(others.map(async (k, i) => {
+      const rec = recs[i];
+      if(!rec || typeof rec !== 'object') return;
+      if(!Array.isArray(rec.entries) || !rec.entries.some(e => (e && e.jp || '').indexOf(surf) >= 0)) return;
+      const m = rec.read || {};
+      if(m[surf] === v) return;
+      if(m[surf]){ kept++; return; }
+      m[surf] = v;
+      rec.read = m;
+      const ok = await DB.set(k, rec).catch(() => undefined);
+      if(ok !== undefined) wrote++;
+    }));
+  }catch(e){}
+  return { wrote, kept };
+}
+
+/* 旧版本把注音按词形存成一张全局表，多音词会串味，已作废。
+   原数据不删，改名留档，必要时可在控制台 DB.get('read_legacy') 里翻 */
+async function retireLegacyRead(){
+  try{
+    const old = await DB.get('read').catch(()=>null);
+    if(old && typeof old === 'object' && Object.keys(old).length){
+      await DB.set('read_legacy', old).catch(()=>{});
+      await DB.del('read').catch(()=>{});
+      setTimeout(() => toast('注音改为按歌保存了：旧的全局注音不再生效（原数据留档在 read_legacy），需要在这首歌里重标一次', 4200), 1200);
+    }
+  }catch(e){}
+}
+/* 有释义的词：注音只标汉字（走 rubyHtml），但释义是整词一个意思，
+   所以 .hg 必须包住**整个词**（含假名），由它画虚线下划线、在下方居中放释义。
+   别把 .hg 缩到汉字上——立ち尽くす 的「伫立不动」是整个词的，不是「立」「尽」的 */
+function rubyWithGloss(surf, reading, gloss, force){
+  let rd = (!reading || reading === '*') ? '' : kata2hira(reading);
+  if(rd === surf) rd = '';
+  /* 全假名的词不注音：以前这条路没挡，标过释义的「かけがえのない」就被注了一遍原文 */
+  if(!force && !KANJI.test(surf)) rd = '';
+  const inner = rd ? rubyHtml(surf, rd, force) : esc(surf);
+  return '<span class="hg" data-g="' + esc(gloss) + '">' + inner + '</span>';
+}
+
+function rubyFor(tk){
+  const surf = tk.surface_form;
+  const g = glossOf(tk);
+  const man = readOf(surf);
+  if(g) return rubyWithGloss(surf, man || tk.reading || tk.pronunciation, g, !!man);
+  /* 手标过的读音优先，而且允许标在全假名的词上（自动读音才受「必须有汉字」约束） */
+  if(man) return rubyWrap(surf, man, true);
+  if(!KANJI.test(surf)) return esc(surf);
+  return rubyWrap(surf, tk.reading || tk.pronunciation);
+}
+
+/* 逐词元渲染。命中释义的那个词元要把活用尾巴并进来一起包，所以这里不能用 for...of 简单遍历 */
+async function annotatePlain(text){
+  if(!text) return '';
+  const tks = mergeTokens(await tokenizeText(text));
+  let out = '';
+  for(let i = 0; i < tks.length; i++){
+    const tk = tks[i];
+    const g = glossOf(tk);
+    if(!g){ out += rubyFor(tk); continue; }
+
+    /* 词干 + 尾巴拼成一块：立ち尽くし(たちつくし) + た(タ) → 立ち尽くした(たちつくした)。
+       最多并 2 个，避免把「〜たそうだ」这种整串语法吞进一个词条。
+
+       前提：只有「自己正处于活用形」才允许并尾巴，即 surface != basic_form。
+       「立ち尽くし」(基本形 立ち尽くす) 是活用形，后面的「た」属于它的活用 → 该并；
+       「ぴったり」(基本形还是 ぴったり) 本身就是完整词，后面的「だね」是谓语+语气 → 不能并。
+       少了这个判断，凡助動詞都被吞，「ぴったりだ」「静かです」这种都被划成一整块 */
+    const inflected = tk.surface_form !== lemmaOf(tk);
+    let surf = tk.surface_form;
+    const man = readOf(tk.surface_form);
+    let rd = man || tk.reading || tk.pronunciation || '';
+    let j = i;
+    while(inflected && j + 1 < tks.length && j - i < 2 && isTail(tks[j + 1])){
+      j++;
+      const t2 = tks[j];
+      surf += t2.surface_form;
+      const r2 = t2.reading || t2.pronunciation || '';
+      if(r2){
+        /* 人工注音只覆盖词干，尾巴照补，否则「立ち尽くし(手动标)」会把「た」的音丢掉 */
+        rd = (rd && rd !== '*') ? (rd + r2) : r2;
+      }
+    }
+    out += rubyWithGloss(surf, rd, g, !!man);
+    i = j;
+  }
+  return out;
+}
+
+/* 原文里人工写的读音，形如 宇宙(そら) / 沈む(しずむ) / 未来（あす） / 今日[きょう]。
+   两条同时满足才采信：括号内全是假名、括号前紧邻有汉字（可带送假名）。
+   （笑）(Wow)（ざわ…）这类会被放过，原样显示 */
+const RUBY_PAREN = /([\u4e00-\u9fff\u3005]+[\u3040-\u309f]*)[\(（\[【]([\u3040-\u309f\u30a0-\u30ff\u30fc]+)[\)）\]】]/g;
+
+/* kuromoji 的 tokenize() 是同步返回数组，不接受回调；这里改由 Worker 异步返回 */
+async function annotate(text, idx){
+  if(!text) return '';
+  /* 这一行手改过断句 → 按人给的词表渲染，不再问分词器 */
+  if(idx != null){
+    const ov = segOverride(idx, text);
+    if(ov) return await renderSegLine(ov, text);
+  }
+  RUBY_PAREN.lastIndex = 0;
+  let out = '', last = 0, m;
+  while((m = RUBY_PAREN.exec(text))){
+    if(m.index > last) out += await annotatePlain(text.slice(last, m.index));
+    /* 歌词里写字音的行也要认两层释义，否则这些词「本歌标了却不显示」 */
+    const gg = glossOf({ surface_form: m[1], basic_form: m[1] });
+    /* 人工注音优先于歌词里作者自己写的读音，否则「改了这句却不变」 */
+    const man = readOf(m[1]);
+    const rd = man || m[2];
+    out += gg ? rubyWithGloss(m[1], rd, gg, !!man) : rubyWrap(m[1], rd, !!man);
+    last = m.index + m[0].length;
+  }
+  if(!last) return await annotatePlain(text);
+  if(last < text.length) out += await annotatePlain(text.slice(last));
+  return out;
+}
+
+/* ================= 断句（人工分词） ================= */
+/* 为什么要有这一层：IPADIC 对歌词里的副词串、口语法切得很碎（いつまでも → いつ/まで/も），
+   kuromoji 又只返回唯一一条最优路径，我们拿不到替代切法。而切错就选不到那个词、
+   选不到就给它标不了音 —— 死循环。所以「怎么切」这一层必须能人工接管。
+
+   存法：rec.seg[行号] = ['いつまでも','証','を','しないで','くれ'] —— 存词串，不存偏移量。
+   好处是能自校验：拼回去必须等于这句的显示串，对不上就整条作废、回退自动切。
+   重贴歌词、改错字之后绝不会画出错位的东西。
+
+   查词 / 注音 / 释义范围 / 歌词行渲染共用这一份，没有第二套逻辑。 */
+
+/* 显示串：把 宇宙(そら) 的括号去掉，剩下用户真正看到的字 */
+function dispOf(jp){
+  if(!jp) return '';
+  return String(jp).replace(new RegExp(RUBY_PAREN.source, 'g'), '$1');
+}
+
+/* 原子：带括号的字音整块是一个不可切原子；其余逐字，字与字之间才允许切。
+   断句 UI 靠它决定「哪里能点」，渲染靠它保证不会把 宇宙(そら) 切成两半 */
+function atomsOf(jp){
+  const s = String(jp || '');
+  const re = new RegExp(RUBY_PAREN.source, 'g');
+  const out = [];
+  let last = 0, m;
+  const pushChars = t => { for(const ch of t) out.push({ k: 'p', t: ch }); };
+  while((m = re.exec(s))){
+    if(m.index > last) pushChars(s.slice(last, m.index));
+    out.push({ k: 'r', t: m[1], rd: m[2], src: m[0] });
+    last = m.index + m[0].length;
+  }
+  if(last < s.length) pushChars(s.slice(last));
+  return out;
+}
+
+/* 括号里自带的读音：宇宙(そら) → { 宇宙: 'そら' } */
+function atomReadMap(jp){
+  const m = {};
+  for(const a of atomsOf(jp)) if(a.k === 'r' && !m[a.t]) m[a.t] = a.rd;
+  return m;
+}
+
+/* 同一首歌里文字完全相同的行（副歌通常一字不差地重复好几遍）。
+   断句按「这句文字」共享一份，而不是按行号各存一份 —— 否则改了第一遍副歌，
+   第二、第三遍还是旧切法，得一句一句手动改一遍。
+   比的是显示串（括号里的读音不算），所以 宇宙(そら) 和 宇宙 算同一句。 */
+function dispOfLine(i){
+  const ln = lines[i];
+  if(!ln) return '';
+  if(ln._d == null) ln._d = dispOf(ln.jp);
+  return ln._d;
+}
+function sameLinesOf(jp, idx){
+  const d = dispOf(jp);
+  const out = [];
+  if(!d) return out;                  /* 空行（间奏）不参与联动 */
+  for(let i = 0; i < lines.length; i++){
+    if(i !== idx && dispOfLine(i) === d) out.push(i);
+  }
+  return out;
+}
+
+/* 这一行有没有人工断句，有就返回词表（校验不通过当没有）。
+   自己没存时，借这首歌里同句的 —— 老记录只写了其中一行，读的时候也要认 */
+function segOverride(idx, jp){
+  const m = cur && cur.rec && cur.rec.seg;
+  if(!m) return null;
+  const d = dispOf(jp);
+  const good = a => Array.isArray(a) && a.length &&
+    !a.some(s => typeof s !== 'string' || !s) && a.join('') === d;
+  if(good(m[idx])) return m[idx];
+  for(const i of sameLinesOf(jp, idx)) if(good(m[i])) return m[i];
+  return null;
+}
+
+/* 自动切法：和歌词渲染完全同一套（先按 (かな) 断开，每段再分词 + 例外表合并），
+   所以断句 tab 一打开看到的就是现在实际的切法，不是另算一份 */
+async function autoSegsOf(jp){
+  const re = new RegExp(RUBY_PAREN.source, 'g');
+  const out = [];
+  const pushRun = async s => {
+    if(!s) return;
+    let tks = [];
+    try{ tks = mergeTokens(await tokenizeText(s)); }catch(e){}
+    for(const tk of tks){
+      const sf = tk.surface_form;
+      if(!sf) continue;
+      /* 空白不单独成一个词（「目を　こすり」中间那个全角空格），并到前一个词里，
+         否则断句面板上会出现两刀夹一个空白的怪样子 */
+      if(/^\s+$/.test(sf) && out.length) out[out.length - 1] += sf;
+      else out.push(sf);
+    }
+  };
+  let last = 0, m;
+  while((m = re.exec(String(jp || '')))){
+    if(m.index > last) await pushRun(jp.slice(last, m.index));
+    out.push(m[1]);
+    last = m.index + m[0].length;
+  }
+  if(last < String(jp || '').length) await pushRun(jp.slice(last));
+  return out;
+}
+
+async function segListOf(idx, jp){
+  const ov = segOverride(idx, jp);
+  if(ov) return ov.slice();
+  return await autoSegsOf(jp);
+}
+
+/* 一个词条（可能是人工切出来的、分词器里根本没有的串）的字典形和读音。
+   只切出一个词元的沿用它的字典形（立ち尽くし → 立ち尽くす，释义照旧挂原形）；
+   自己拼出来的（いつまでも）就以它本身为键 */
+const SEGINFO = new Map();
+async function infoOfSeg(text){
+  if(SEGINFO.has(text)) return SEGINFO.get(text);
+  let tks = [];
+  try{ tks = mergeTokens(await tokenizeText(text)); }catch(e){}
+  let r = '', pos = '', lemma = text;
+  if(tks.length){
+    r = tks.map(t => t.reading || t.pronunciation || '').filter(x => x && x !== '*').join('');
+    pos = tks[0].pos || '';
+    if(tks.length === 1) lemma = tks[0].basic_form || text;
+  }
+  const v = { lemma, r: r ? kata2hira(r) : '', pos };
+  SEGINFO.set(text, v);
+  return v;
+}
+
+/* 人工断过句的行：严格按词表渲染。
+   注意这里**不吸收活用尾巴**（原来 isTail 那套）——断句就是最终范围，
+   想把「立ち尽くした」整块带下划线，就在断句里把它合成一个词 */
+async function renderSegLine(segs, jp){
+  const amap = atomReadMap(jp);
+  let out = '';
+  for(const s of segs){
+    const info = await infoOfSeg(s);
+    const g = glossOf({ surface_form: s, basic_form: info.lemma });
+    const man = readOf(s);
+    const rd = man || amap[s] || info.r;
+    if(g) out += rubyWithGloss(s, rd, g, !!man);
+    else if(!man && !KANJI.test(s)) out += esc(s);
+    else out += rubyWrap(s, rd, !!man);
+  }
+  return out;
+}
+
+/* ================= 查词 ================= */
+/* 把一句切成可点的词表：{t: 原文, r: 假名}。原文带人工读音的（宇宙(そら)）直接用括号里的 */
+async function wordsOf(text, idx){
+  if(!text) return [];
+  /* 人工断过句：词表就是最终答案，读音从每块自己算，不再受分词器摆布 */
+  if(idx != null){
+    const ov = segOverride(idx, text);
+    if(ov){
+      const amap = atomReadMap(text);
+      const res = [];
+      for(const s of ov){
+        const info = await infoOfSeg(s);
+        const man = readOf(s);
+        const a = amap[s] ? kata2hira(amap[s]) : info.r;
+        res.push({ t: s, lemma: info.lemma, r: man || a, a: a, m: man ? 1 : 0, pos: info.pos });
+      }
+      return res;
+    }
+  }
+  const out = [];
+  RUBY_PAREN.lastIndex = 0;
+  let last = 0, m, segs = [];
+  while((m = RUBY_PAREN.exec(text))){
+    if(m.index > last) segs.push({ plain: text.slice(last, m.index) });
+    segs.push({ surf: m[1], read: m[2] });
+    last = m.index + m[0].length;
+  }
+  if(!segs.length) segs.push({ plain: text });
+  else if(last < text.length) segs.push({ plain: text.slice(last) });
+
+  for(const sg of segs){
+    if(sg.surf){
+      const man = readOf(sg.surf);
+      out.push({ t: sg.surf, lemma: sg.surf, r: man || sg.read, a: sg.read, m: man ? 1 : 0 });
+      continue;
+    }
+    let tks;
+    try{ tks = mergeTokens(await tokenizeText(sg.plain)); }catch(e){ tks = [{ surface_form: sg.plain }]; }
+    for(const tk of tks){
+      let a = tk.reading || tk.pronunciation || '';
+      if(a && a !== '*') a = kata2hira(a); else a = '';
+      const man = readOf(tk.surface_form);
+      /* lemma 是字典形（立ち尽くし → 立ち尽くす），释义挂在它上面；
+         卡片上还要显示原文，所以两个都留着 */
+      out.push({
+        t: tk.surface_form,
+        lemma: lemmaOf(tk),
+        r: man || a, a: a, m: man ? 1 : 0,
+        pos: tk.pos || ''
+      });
+    }
+  }
+  return out;
+}
+
+async function copyText(txt, label){
+  try{
+    await navigator.clipboard.writeText(txt);
+  }catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); }catch(_){}
+    ta.remove();
+  }
+  toast('已复制 ' + (label || txt));
+}
+
+let wsIdx = -1, wsMode = 'copy', wsPick = '', wsPickLemma = '';
+/* 面板内容是异步算的（要等分词器）。切 tab / 连点时旧的异步结果可能后到，
+   用这个代号把晚到的结果丢掉，否则会出现「点了断句、显示的是查词」 */
+let wsGen = 0;
+
+async function openWords(i){
+  const ln = lines[i];
+  if(!ln) return;
+  wsIdx = i; wsPick = ''; wsPickLemma = '';
+  /* 「同时套用到其他歌」每次打开都回到不勾：套用是会改动别的歌的操作，不该默认带上 */
+  const all = $('#rdAll');
+  if(all) all.checked = false;
+  $('#wsText').textContent = ln.jp || '';
+  $('#wordSheet').classList.remove('hidden');
+  setWsMode('copy');
+}
+
+function setWsMode(m){
+  if(wsMode !== m) wsPick = ''; wsPickLemma = '';
+  wsMode = m;
+  $('#wsTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === m));
+  $('#wsHint').textContent = m === 'seg'
+    ? '点竖线 = 切开，再点 = 合回。这句的注音、查词、释义范围一起变；同句（副歌重复）也一起变。'
+    : m === 'copy'
+      ? '点一个词 = 复制它（只有原文，不带假名）。假名给你看，不进剪贴板。'
+      : m === 'read'
+        ? '点一个词 → 在下面填假名。默认只存给「这首歌」，换首歌唱法不同可以另填；勾了下面那行才顺带写到别的歌。'
+        : '点一个词 → 在下面填中文释义。默认只存给「这首歌」，换首歌就看不到；勾了下面那行才写进全部歌曲。';
+  $('#glRow').classList.toggle('hidden', m !== 'gloss');
+  $('#rdRow').classList.toggle('hidden', m !== 'read');
+  const isSeg = m === 'seg';
+  $('#wsWords').classList.toggle('asSeg', isSeg);
+  $('#wordSheet').classList.toggle('tseg', isSeg);
+  $('#segTools').classList.toggle('hidden', !isSeg);
+  if(isSeg){ renderWsSeg(); return; }
+  /* 分词是异步的，等它出来再填注音行，否则「自动读音」会是空的 */
+  renderWsWords().then(() => { if(wsMode === 'read') paintRd(); });
+}
+
+/* ================= 断句 tab ================= */
+
+/* 把一句铺成「一个字 + 一个可点间隙」。
+   间隙的位置用显示串里的字符偏移标，落盘的是词表，两边靠 segs.join('') 对齐 */
+async function renderWsSeg(){
+  const ln = lines[wsIdx];
+  const box = $('#wsWords');
+  if(!ln) return;
+  const my = ++wsGen;
+  box.innerHTML = '<div class="wshint">正在分词…</div>';
+  const segs = await segListOf(wsIdx, ln.jp).catch(() => []);
+  if(my !== wsGen) return;
+  if(!segs.length){ box.innerHTML = '<div class="wshint">这句分不出词</div>'; return; }
+
+  const cuts = new Set();
+  let p = 0;
+  for(let i = 0; i < segs.length - 1; i++){ p += segs[i].length; cuts.add(p); }
+
+  const flow = document.createElement('div');
+  flow.className = 'segbox';
+  const atoms = atomsOf(ln.jp);
+  let acc = 0;
+  atoms.forEach((at, k) => {
+    const sp = document.createElement('span');
+    sp.className = 'sw' + (at.k === 'r' ? ' rz' : '');
+    sp.textContent = at.t;
+    flow.appendChild(sp);
+    acc += at.t.length;
+    /* 最后一个字后面不放间隙；带括号的字音整块不拆，所以它内部也没有间隙 */
+    if(k < atoms.length - 1){
+      const b = document.createElement('button');
+      b.className = 'sk' + (cuts.has(acc) ? ' on' : '');
+      b.dataset.p = String(acc);
+      b.setAttribute('aria-label', cuts.has(acc) ? '合回一个词' : '从这里切开');
+      flow.appendChild(b);
+    }
+  });
+  box.innerHTML = '';
+  box.appendChild(flow);
+  /* 顶部状态行顺带说清「这句不止一处」：改了会让所有同句一起变，
+     不说的话用户会以为只改了眼前这一行 */
+  const dup = sameLinesOf(ln.jp, wsIdx).length;
+  $('#segCount').textContent = segs.length + ' 个词'
+    + (segOverride(wsIdx, ln.jp) ? '（手改）' : '（自动）')
+    + (dup ? ' · 同句共 ' + (dup + 1) + ' 处，一起改' : '');
+}
+
+/* 点一下间隙：本来断开就合上，本来连着就切开。
+   第一次点击时词表来自自动切法，所以是从现状改，不是从空白开始 */
+async function segToggle(p){
+  const ln = lines[wsIdx];
+  if(!ln || !cur || !cur.rec) return;
+  const segs = await segListOf(wsIdx, ln.jp).catch(() => []);
+  if(!segs.length) return;
+  let acc = 0, done = false;
+  for(let i = 0; i < segs.length; i++){
+    const len = segs[i].length;
+    if(acc + len === p && i + 1 < segs.length){
+      segs.splice(i, 2, segs[i] + segs[i + 1]);            /* 边界 → 合回一个词 */
+      done = true; break;
+    }
+    if(p > acc && p < acc + len){
+      const off = p - acc;
+      segs.splice(i, 1, segs[i].slice(0, off), segs[i].slice(off));   /* 词内 → 切开 */
+      done = true; break;
+    }
+    acc += len;
+  }
+  if(!done) return;
+  /* 同句的每一处都写一遍：既让「还原自动」能逐条清掉，也保证以后歌词重排、
+     行号变了之后这部分不会莫名其妙丢 */
+  const targets = [wsIdx].concat(sameLinesOf(ln.jp, wsIdx));
+  cur.rec.seg = cur.rec.seg || {};
+  for(const i of targets) cur.rec.seg[i] = segs.slice();
+  persistSegSoon();
+  for(const i of targets) await refreshLine(i);
+  renderWsSeg();
+}
+
+/* 只重画这一行：歌词行 + 三个 tab 的缓存一起更新，不动滚动位置 */
+async function refreshLine(i){
+  const ln = lines[i];
+  if(!ln) return;
+  ln.words = null;                    /* 查词 / 注音 / 释义 tab 的缓存作废 */
+  ln.html = await annotate(ln.jp, i);
+  if(!ln.el) return;
+  const jp = ln.el.querySelector('.jp');
+  if(jp) jp.innerHTML = ln.html;
+  ln.el.classList.toggle('hasgl', ln.html.indexOf('data-g="') >= 0);
+}
+
+/* 连续点很多下时别一下一下写库，攒 400ms 一次 */
+let segTimer = null;
+function persistSegSoon(){
+  clearTimeout(segTimer);
+  segTimer = setTimeout(() => { persistRec(); }, 400);
+}
+
+
+async function renderWsWords(){
+  const ln = lines[wsIdx];
+  const box = $('#wsWords');
+  if(!ln) return;
+  const my = ++wsGen;
+  if(!ln.words){
+    box.innerHTML = '<div class="wshint">正在分词…</div>';
+    ln.words = await wordsOf(ln.jp, wsIdx).catch(() => []);
+  }
+  if(my !== wsGen) return;
+  if(!ln.words.length){ box.innerHTML = '<div class="wshint">这句分不出词</div>'; return; }
+  box.innerHTML = '';
+  for(const w of ln.words){
+    const b = document.createElement('button');
+    b.className = 'wchip' + (wsPick && wsPick === w.t ? ' sel' : '');
+    b.innerHTML = '<span class="wt"></span><span class="wl"></span><span class="wr"></span><span class="wd"></span>';
+    b.querySelector('.wt').textContent = w.t;
+    /* 原文是活用形（立ち尽くし）时，把字典形亮出来：
+       释义是挂在字典形上的，不说明白用户会以为标错了词 */
+    const wl = b.querySelector('.wl');
+    if(w.lemma && w.lemma !== w.t) wl.textContent = '＝' + w.lemma;
+    else wl.remove();
+    const wr = b.querySelector('.wr');
+    wr.textContent = (w.r && w.r !== w.t) ? w.r : '';
+    if(w.m) wr.classList.add('man');
+    b.querySelector('.wd').textContent = glossOf(w);
+    b.onclick = () => onWordTap(w);
+    box.appendChild(b);
+  }
+}
+
+/* 注音行：左边词形、右边显示自动读音，输入框填人工读音 */
+function paintRd(){
+  const ln = lines[wsIdx];
+  const w = ln && ln.words ? ln.words.find(x => x.t === wsPick) : null;
+  $('#rdWord').textContent = wsPick || '选一个词';
+  $('#rdAuto').textContent = w ? ('自动 ' + (w.a || '无')) : '';
+  $('#rdInput').value = wsPick ? readOf(wsPick) : '';
+}
+
+function onWordTap(w){
+  if(wsMode === 'copy'){
+    copyText(w.t, w.t + (w.r ? '（' + w.r + '）' : ''));
+    return;
+  }
+  wsPick = w.t;
+  /* 释义写进字典形；注音仍按原文（同形不同音的情况要靠 surface 区分） */
+  wsPickLemma = w.lemma || w.t;
+  renderWsWords();
+  if(wsMode === 'read'){
+    paintRd();
+    return;
+  }
+  /* 这里只放原文：输入行宽度有限（32% 上限），塞「（原形 …）」会被省略号截掉。
+     原形提示由卡片上的「＝…」那行负责 */
+  $('#glWord').textContent = wsPick;
+  /* 勾选框每次都从「不勾」开始：默认只标本歌，要全局得自己勾 */
+  $('#glAll').checked = false;
+  paintGl();
+  $('#glInput').value = glossOf(w);
+}
+
+/* 卡片上的来源标记：本歌 / 全部。删了本歌那条却还有释义时，靠它解释为什么还在 */
+function paintGl(){
+  if(!wsPick){ $('#glScope').textContent = ''; return; }
+  const sc = glossScope({ t: wsPick, lemma: wsPickLemma });
+  $('#glScope').textContent = sc === 'song' ? '本歌' : (sc === 'all' ? '全部' : '');
+}
+
+/* 释义/注音改了都要重排当前这首，让正文跟着变 */
+async function refreshGloss(){
+  if(!cur || !cur.rec) return;
+  const f = follow;
+  follow = false;
+  try{ await buildLines(); }catch(e){}
+  follow = f;
+  if(wsIdx >= 0){ await renderWsWords(); if(wsMode === 'read') paintRd(); }
+  paintGl();
+}
+
+/* ================= 歌词解析 ================= */
+const TS = /^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
+const META = /^(作词|作詞|作曲|编曲|編曲|制作|製作|制作人|混音|母带|母帶|吉他|贝斯|貝斯|鼓|键盘|鍵盤|和声|和聲|录音|錄音|监制|監製|出品|发行|發行|统筹|企劃|企划|原唱|翻唱|演唱|词|詞|曲|编|編|OP|SP|企划|制作统筹|配唱|录音室|混音室)\s*[:：]/;
+
+function splitHits(raw){
+  const rows = [];
+  for(const line of raw.split(/\r?\n/)){
+    let s = line.trim();
+    if(!s) continue;
+    const times = [];
+    let m;
+    while((m = s.match(TS))){
+      const mm = +m[1], ss = +m[2];
+      const ff = m[3] ? +('0.' + m[3].padEnd(3, '0')) : 0;
+      times.push(mm*60 + ss + ff);
+      s = s.slice(m[0].length);
+    }
+    rows.push({ text: s.trim(), times });
+  }
+  return rows;
+}
+
+function norm(s){
+  return String(s).replace(/[\s\u3000]+/g, '').toLowerCase()
+    .replace(/[「」『』【】\[\]（）()、。・,.\-_—…:：!?！？'"”“]/g, '');
+}
+
+/* 纯拉丁字母的一行 = 英文歌词，自成一个歌词行。
+   以前这里只看「有没有假名」，没有假名就一律当成上一句的中文译文 ——
+   于是英文段要么被塞进上一句的小字里，要么（上一句已经有译文时）被静默丢掉。
+   判据要三条同时成立：有 A-Z、没有假名、没有汉字（带汉字的译文如「Baby 不要走」不会被误判）。 */
+const HAS_LATIN = /[A-Za-z]/;
+const HAS_HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005]/;
+function isLatinLine(s){
+  const t = String(s || '');
+  return HAS_LATIN.test(t) && !KANA.test(t) && !HAS_HAN.test(t);
+}
+
+function parseLyrics(raw, meta){
+  const tn = meta && meta.title ? norm(meta.title) : '';
+  const an = meta && meta.artist ? norm(meta.artist) : '';
+  const drop = s => {
+    const n = norm(s);
+    if(!n) return true;
+    if(tn && n === tn) return true;
+    if(an && n === an) return true;
+    if(tn && an && (n === an + tn || n === tn + an || n === an + 'by' + tn)) return true;
+    return false;
+  };
+  const rows = splitHits(raw).filter(r => !drop(r.text));
+  const timed = rows.filter(r => r.times.length).length;
+  const out = [];
+  if(timed >= 3){
+    const flat = [];
+    for(const r of rows){
+      if(!r.text) continue;
+      if(r.times.length) for(const t of r.times) flat.push({ t, text: r.text });
+    }
+    flat.sort((a,b) => a.t - b.t);
+    let last = null;
+    const jpLike = txt => KANA.test(txt) || isLatinLine(txt);
+    for(const f of flat){
+      if(last && Math.abs(f.t - last.t) < 0.03){
+        const e = out[out.length-1];
+        if(jpLike(f.text)){ if(!e.jp || !jpLike(e.jp)) e.jp = f.text; }
+        else if(!e.zh) e.zh = f.text;
+      } else {
+        const isJp = jpLike(f.text);
+        const e = { t: f.t, jp: isJp ? f.text : '', zh: isJp ? '' : f.text };
+        out.push(e); last = f;
+      }
+    }
+    return { entries: out.filter(e => e.jp), hasTs: true };
+  }
+  for(const r of rows){
+    let s = r.text;
+    if(!s || META.test(s)) continue;
+    if(/^[\s\-—_=*~]+$/.test(s)) continue;
+    if(KANA.test(s) || isLatinLine(s)){
+      out.push({ t: null, jp: s, zh: '' });
+    } else if(out.length && !out[out.length-1].zh){
+      out[out.length-1].zh = s;
+    }
+  }
+  return { entries: out, hasTs: false };
+}
+
+/* ================= 网易云带时间轴的歌词 ================= */
+/* 接口是 text/plain 且没有 nosniff，所以能用 <script> 跨域取（JSONP），不需要任何服务器 */
+function jsonp(url){
+  return new Promise((res, rej) => {
+    const name = '__nt' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    const s = document.createElement('script');
+    let done = false;
+    const fin = () => {
+      if(done) return;
+      done = true;
+      clearTimeout(timer);
+      try{ delete window[name]; }catch(e){ window[name] = undefined; }
+      s.remove();
+    };
+    const timer = setTimeout(() => { fin(); rej(new Error('取超时了，检查网络')); }, 15000);
+    window[name] = d => { fin(); res(d); };
+    s.onerror = () => { fin(); rej(new Error('取不到，可能被网络拦截')); };
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
+    document.head.appendChild(s);
+  });
+}
+
+function netIdFrom(txt){
+  const s = String(txt || '');
+  let m = s.match(/[?&]id=(\d{4,})/i);
+  if(m) return m[1];
+  m = s.match(/song\/(\d{4,})/i);
+  if(m) return m[1];
+  m = s.match(/^\s*(\d{4,})\s*$/);
+  return m ? m[1] : '';
+}
+
+/* 把接口返回的 LRC 拆成 [{t, txt}]，丢掉 [by:] 和 作词/作曲 这类行 */
+function parseNetLrc(raw){
+  const out = [];
+  for(const row of splitHits(String(raw || ''))){
+    let s = row.text.replace(/\[[a-zA-Z]+:[^\]]*\]/g, '').trim();
+    if(!s || !row.times.length) continue;
+    if(META.test(s)) continue;
+    if(/^[\s\-—_=*~・]+$/.test(s)) continue;
+    for(const t of row.times) out.push({ t, txt: s });
+  }
+  out.sort((a, b) => a.t - b.t);
+  return out;
+}
+
+function bigram(a, b){
+  const m = s => { const o = {}; for(let i = 0; i < s.length - 1; i++){ const g = s.substr(i, 2); o[g] = (o[g] || 0) + 1; } return o; };
+  const A = m(a), B = m(b);
+  let sa = 0, sb = 0, inter = 0;
+  for(const g in A) sa += A[g];
+  for(const g in B) sb += B[g];
+  for(const g in A) if(B[g]) inter += Math.min(A[g], B[g]);
+  const u = sa + sb - inter;
+  return u > 0 ? inter / u : 0;
+}
+
+/* 已贴的歌词可能和接口返回的不是同一份（空格、标点、个别字不同），
+   所以按顺序做模糊匹配，对上就把那一行的时间拿过来 */
+function alignTimes(entries, lrc){
+  const times = new Array(entries.length).fill(null);
+  let hit = 0, j = 0;
+  for(let i = 0; i < entries.length; i++){
+    const a = norm(entries[i].jp || '');
+    if(!a || j >= lrc.length) continue;
+    let best = -1, bs = 0;
+    const end = Math.min(lrc.length, j + 14);
+    for(let k = j; k < end; k++){
+      const b = norm(lrc[k].txt);
+      if(!b) continue;
+      let sc;
+      if(a === b) sc = 1;
+      else if(a.length < 2 || b.length < 2) sc = (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) ? 0.8 : 0;
+      else sc = bigram(a, b);
+      if(sc > bs){ bs = sc; best = k; }
+      if(sc >= 1) break;
+    }
+    if(best >= 0 && bs >= 0.6){
+      times[i] = lrc[best].t;
+      j = best + 1;
+      hit++;
+    }
+  }
+  return { times, hit };
+}
+
+/* ================= 状态 ================= */
+let dirHandle = null;
+let songs = [];
+let cur = null;
+let lines = [];
+let curIdx = -1;
+let loopOn = false;
+let loopIdx = -1;
+/* 选段（A-B）循环：只在这一次打开里有效，不落盘。
+   abPick=true 表示正等用户点第二句（点第一句已经记成 A）；abA/abB 是行号区间，B>=A。
+   abB<0 就是没设完，此时不循环。 */
+let abOn = false, abPick = false, abA = -1, abB = -1;
+let rate = 1;
+/* 「调」：这首歌要比原调升/降几个半音（-4..+4，整数）。按歌存，默认 0 = 原调。
+   只做记录与显示，不改声音：真移调要走 Web Audio + WSOLA，浏览器里做出来音质不如原生播放器，
+   所以练唱时的实际降调在全民K歌里调，这里留一个「这首该降几度」的记号。 */
+let keyShift = 0;
+/* 播放模式：list 列表循环 / one 单曲循环 / shuffle 随机播放 */
+let mode = 'list';
+let queue = [];
+let qi = -1;
+let rafId = 0;
+let shifting = false;
+/* 只在「关掉页面再打开、恢复上次那首」这一条路径上使用；其他入口一律从头 */
+let pendingPos = 0;
+let saveTimer = 0;
+let scrubbing = false;
+
+/* ================= 歌单 ================= */
+function prettyName(fn){
+  let s = fn.replace(/\.[^.]+$/, '');
+  const parts = s.split(/\s+-\s+/);
+  if(parts.length >= 2) return { title: parts.slice(1).join(' - '), artist: parts[0] };
+  /* 网易云下载的文件名是「歌手-歌名」，连字符两边没有空格（大原ゆい子-旅人の唄）。
+     只在整串恰好一个连字符、且前半段像歌手名（2~20 字）时才拆，
+     免得把 B-PROJECT、Re-Zero 这类自带连字符的歌名拆坏 */
+  const m = s.match(/^([^-]{2,20})-([^-]{1,})$/);
+  if(m) return { title: m[2].trim(), artist: m[1].trim() };
+  return { title: s, artist: '' };
+}
+
+/* ================= 歌名 / 歌手 / 出处 ================= */
+/* 手改的信息存一条汇总记录：{ 文件名: { t:歌名, a:歌手, f:出处 } }。
+   有这条记录就**完全按它显示**（空字段就是空，方便把解析错的歌手清掉）；
+   没有就回到 prettyName 的文件名解析。三条都空等于删除这条记录 */
+let NAMES = {};
+
+function nameOf(name){
+  const p = prettyName(name || '');
+  const m = NAMES[name];
+  if(!m || typeof m !== 'object') return p;
+  return {
+    title: String(m.t || '').trim() || p.title,
+    artist: String(m.a || '').trim(),
+    from: String(m.f || '').trim()
+  };
+}
+
+/* 播放页标题那一行：歌名--歌手（出处），缺谁省谁，不会留下空括号。
+   nameHTML 版本额外分三段（歌名 / 分隔符 / 歌手出处），好让歌名加粗、
+   歌手与出处转灰——同字号下也能一眼分出哪段是歌名 */
+function nameLine(name){
+  const n = nameOf(name);
+  return n.title + (n.artist ? '--' + n.artist : '') + (n.from ? '（' + n.from + '）' : '');
+}
+function nameHTML(name){
+  const n = nameOf(name);
+  let h = '<span class="nm">' + esc(n.title) + '</span>';
+  if(n.artist) h += '<span class="sep">--</span><span class="sub">' + esc(n.artist) + '</span>';
+  if(n.from) h += '<span class="sub">（' + esc(n.from) + '）</span>';
+  return h;
+}
+
+/* 播放列表副行：歌手（出处），两者都没有就是空 */
+function nameSub(name){
+  const n = nameOf(name);
+  return n.artist ? (n.artist + (n.from ? '（' + n.from + '）' : '')) : n.from;
+}
+
+/* ================= 网易云 .ncm 解密 ================= */
+/* 全部在本地做，音频不出手机；解出的 blob 不落盘，随 objectURL 一起回收。
+   格式依据 taurusxin/ncmdump 1.5.1（src/ncmcrypt.cpp），已用其 test.ncm 实测通过。
+   Web Crypto 不支持 ECB，所以 AES-128 自己实现（每首只解 1~3 个块，开销可忽略）。 */
+const NCM_GF = (a, b) => { let p = 0; for(let i = 0; i < 8; i++){ if(b & 1) p ^= a; const hi = a & 0x80; a = (a << 1) & 0xff; if(hi) a ^= 0x1b; b >>= 1; } return p; };
+const NCM_SB = (() => {
+  const sb = new Uint8Array(256), ib = new Uint8Array(256);
+  for(let i = 0; i < 256; i++){
+    let m = 0;
+    if(i){ for(let j = 1; j < 256; j++){ if(NCM_GF(i, j) === 1){ m = j; break; } } }
+    const x = m, rol = n => ((x << n) | (x >> (8 - n))) & 0xff;
+    sb[i] = (x ^ rol(1) ^ rol(2) ^ rol(3) ^ rol(4) ^ 0x63) & 0xff;
+  }
+  for(let i = 0; i < 256; i++) ib[sb[i]] = i;
+  return { sb, ib };
+})();
+function ncmKeys(key){
+  const w = new Uint8Array(176); w.set(key, 0);
+  const rc = [1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36], sb = NCM_SB.sb;
+  for(let i = 4; i < 44; i++){
+    let t = [w[(i - 1) * 4], w[(i - 1) * 4 + 1], w[(i - 1) * 4 + 2], w[(i - 1) * 4 + 3]];
+    if(i % 4 === 0) t = [sb[t[1]] ^ rc[i / 4 - 1], sb[t[2]], sb[t[3]], sb[t[0]]];
+    for(let k = 0; k < 4; k++) w[i * 4 + k] = w[(i - 4) * 4 + k] ^ t[k];
+  }
+  return w;
+}
+function ncmEcb(key, src){
+  const w = ncmKeys(key), n = src.length >> 4, out = new Uint8Array(n * 16), ib = NCM_SB.ib;
+  for(let b = 0; b < n; b++){
+    const s = new Uint8Array(16), so = b * 16;
+    for(let i = 0; i < 16; i++) s[i] = src[so + i] ^ w[160 + i];
+    for(let round = 9; round >= 0; round--){
+      const g = new Uint8Array(16);
+      for(let c = 0; c < 4; c++) for(let r = 0; r < 4; r++) g[c * 4 + r] = ib[s[(((c - r + 4) & 3) * 4) + r]];
+      for(let i = 0; i < 16; i++) s[i] = g[i] ^ w[round * 16 + i];
+      if(round > 0) for(let c = 0; c < 4; c++){
+        const a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+        s[c * 4]     = NCM_GF(a0, 14) ^ NCM_GF(a1, 11) ^ NCM_GF(a2, 13) ^ NCM_GF(a3, 9);
+        s[c * 4 + 1] = NCM_GF(a0, 9)  ^ NCM_GF(a1, 14) ^ NCM_GF(a2, 11) ^ NCM_GF(a3, 13);
+        s[c * 4 + 2] = NCM_GF(a0, 13) ^ NCM_GF(a1, 9)  ^ NCM_GF(a2, 14) ^ NCM_GF(a3, 11);
+        s[c * 4 + 3] = NCM_GF(a0, 11) ^ NCM_GF(a1, 13) ^ NCM_GF(a2, 9)  ^ NCM_GF(a3, 14);
+      }
+    }
+    out.set(s, so);
+  }
+  const pad = n ? out[n * 16 - 1] : 0;
+  return (pad >= 1 && pad <= 16) ? out.subarray(0, n * 16 - pad) : out;
+}
+const NCM_CK = new Uint8Array([104, 122, 72, 82, 65, 109, 115, 111, 53, 107, 73, 110, 98, 97, 120, 87]);
+const NCM_MK = new Uint8Array([35, 49, 52, 108, 106, 107, 95, 33, 92, 93, 38, 48, 85, 60, 39, 40]);
+const NCM_MAGIC = [67, 84, 69, 78, 70, 68, 65, 77]; /* CTENFDAM */
+function isNcm(u8){
+  if(u8.length < 16) return false;
+  for(let i = 0; i < 8; i++) if(u8[i] !== NCM_MAGIC[i]) return false;
+  return true;
+}
+function ncmDecode(u8){
+  if(!isNcm(u8)) throw new Error('不是 ncm 文件');
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let p = 10;
+  const kl = dv.getUint32(p, true); p += 4;
+  if(!kl || kl > 0x10000 || p + kl > u8.length) throw new Error('密钥区异常');
+  const raw = u8.slice(p, p + kl);
+  for(let i = 0; i < raw.length; i++) raw[i] ^= 0x64;
+  p += kl;
+  const kp = ncmEcb(NCM_CK, raw);
+  if(kp.length <= 17) throw new Error('密钥解密失败');
+  const box = new Uint8Array(256);
+  for(let i = 0; i < 256; i++) box[i] = i;
+  for(let i = 0, last = 0, ko = 0; i < 256; i++){
+    const sw = box[i], c = (sw + last + kp[17 + ko++]) & 0xff;
+    if(ko >= kp.length - 17) ko = 0;
+    box[i] = box[c]; box[c] = sw; last = c;
+  }
+  let meta = null;
+  const ml = dv.getUint32(p, true); p += 4;
+  if(ml > 0 && p + ml <= u8.length){
+    const m = u8.slice(p, p + ml);
+    for(let i = 0; i < m.length; i++) m[i] ^= 0x63;
+    p += ml;
+    try{
+      const b64 = new TextDecoder().decode(m.subarray(22));
+      const bin = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+      meta = JSON.parse(new TextDecoder().decode(ncmEcb(NCM_MK, bin).subarray(6)));
+    }catch(e){ meta = null; }
+  }
+  p += 5;
+  const cfl = dv.getUint32(p, true); p += 4;
+  const il = dv.getUint32(p, true); p += 4;
+  let cover = null;
+  if(il > 0 && p + il <= u8.length) cover = u8.slice(p, p + il);
+  p += il + (cfl - il);
+  if(p >= u8.length) throw new Error('音频区为空');
+  /* 密钥流只跟 i mod 256 有关，预先把 256 字节算好，比逐字节查表快一个数量级 */
+  const ks = new Uint8Array(256);
+  for(let i = 0; i < 256; i++){
+    const j = (i + 1) & 0xff;
+    ks[i] = box[(box[j] + box[(box[j] + j) & 0xff]) & 0xff];
+  }
+  const audio = u8.slice(p);
+  for(let i = 0; i < audio.length; i++) audio[i] ^= ks[i & 0xff];
+  let fmt = 'bin';
+  if(audio[0] === 0x49 && audio[1] === 0x44 && audio[2] === 0x33) fmt = 'mp3';
+  else if(audio[0] === 0x66 && audio[1] === 0x4c && audio[2] === 0x61 && audio[3] === 0x43) fmt = 'flac';
+  else if(audio[4] === 0x66 && audio[5] === 0x74 && audio[6] === 0x79 && audio[7] === 0x70) fmt = 'm4a';
+  return { format: fmt, audio, meta, cover };
+}
+
+const IS_NCM = /\.ncm$/i;
+let ncmMemo = { name: '', blob: null, meta: null };
+async function ncmAsPlayable(file, name){
+  if(ncmMemo.name === name && ncmMemo.blob) return ncmMemo;
+  const r = ncmDecode(new Uint8Array(await file.arrayBuffer()));
+  if(r.format === 'bin') throw new Error('解出来后不是已知音频格式');
+  const type = r.format === 'mp3' ? 'audio/mpeg' : r.format === 'flac' ? 'audio/flac' : 'audio/mp4';
+  ncmMemo = { name, blob: new Blob([r.audio], { type }), meta: r.meta, cover: r.cover };
+  return ncmMemo;
+}
+
+/* ================= 环境自检（只在原型里） ================= */
+const env = { ver: 0, hasDir: false, standalone: false };
+function detectEnv(){
+  const m = navigator.userAgent.match(/Chrome\/(\d+)/);
+  env.ver = m ? +m[1] : 0;
+  env.hasDir = !!window.showDirectoryPicker;
+  env.standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+function renderEnv(){
+  const bar = $('#envbar');
+  const verTxt = env.ver ? 'Chrome ' + env.ver : '不是 Chrome / 读不到版本';
+  const dirTxt = env.hasDir ? '<span class="ok">可以选文件夹</span>'
+                            : '<span class="bad">不能选文件夹</span>';
+  bar.innerHTML =
+    '<div><b>' + verTxt + '</b> · 文件夹直读 ' + dirTxt + ' · 启动方式 ' +
+    (env.standalone ? '已安装（主屏图标）' : '浏览器标签') + '</div>' +
+    '<div class="l2">' +
+      '<button id="envCopy">复制诊断信息</button>' +
+      '<button id="envDemo">看排版 demo</button>' +
+    '</div>' +
+    (env.hasDir ? '' :
+      '<div class="l2" style="margin-top:6px"><span class="bad">选文件夹要 Chrome 132 以上（安卓）。要么升级 Chrome，要么下面走临时选歌。</span></div>');
+
+  $('#envCopy').onclick = () => copyText(
+    'UA: ' + navigator.userAgent + '\nChrome: ' + env.ver + '\nshowDirectoryPicker: ' + env.hasDir +
+    '\nstandalone: ' + env.standalone + '\nurl: ' + location.href,
+    '诊断信息');
+
+  $('#envDemo').onclick = () => { location.href = './proto-ui.html?demo'; };
+
+  if(!env.hasDir){
+    const btn = $('#pickDir');
+    btn.textContent = '选文件夹不可用（需 Chrome 132+）';
+    btn.disabled = true;
+    $('#tempPick').classList.remove('hidden');
+  }
+}
+
+async function pickDir(){
+  if(!window.showDirectoryPicker){
+    toast('这个浏览器不支持选文件夹，请升级 Chrome 后重开');
+    return;
+  }
+  try{
+    dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+    await DB.set('dir', dirHandle);
+    await useDir();
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    toast('打开文件夹失败：' + (e.message || e));
+  }
+}
+
+async function pickFiles(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = true; inp.accept = 'audio/*,.ncm';
+  inp.onchange = () => {
+    songs = [...inp.files].filter(f => AUDIO_EXT.test(f.name)).map(f => ({ name: f.name, getFile: async () => f }));
+    renderList();
+    toast(songs.length ? '读入 ' + songs.length + ' 首（本次有效，重开需重选）' : '没找到音频文件');
+  };
+  inp.click();
+}
+
+async function scanDir(){
+  songs = [];
+  const used = new Set();
+  /* 递归往下翻：网易云歌放在 Download/netease/cloudmusic/Music 这种多层目录里，
+     只扫一层的话选 Download 就会是空歌单。深度限 3、跳过隐藏目录、总数封顶 3000。 */
+  async function walk(dir, depth, prefix){
+    if(songs.length >= 3000) return;
+    try{
+      for await (const [name, h] of dir.entries()){
+        if(songs.length >= 3000) return;
+        if(name.startsWith('.')) continue;
+        if(h.kind === 'file'){
+          if(!AUDIO_EXT.test(name)) continue;
+          let disp = name;
+          if(used.has(disp)) disp = prefix ? prefix + '/' + name : name;
+          used.add(disp);
+          songs.push({ name: disp, getFile: () => h.getFile() });
+        }else if(depth < 3){
+          await walk(h, depth + 1, prefix ? prefix + '/' + name : name);
+        }
+      }
+    }catch(e){ /* 某个子目录读不了就跳过，不影响别的 */ }
+  }
+  try{
+    await walk(dirHandle, 0, '');
+  }catch(e){
+    toast('读取文件夹失败：' + (e.message || e));
+  }
+  songs.sort((a,b) => a.name.localeCompare(b.name, 'zh'));
+  renderList();
+}
+
+/* 歌单缩略图的 objectURL：重画一次就整批换掉，旧的必须回收，
+   否则来回进播放页十几次就攒下一堆 blob（每张 40–90KB） */
+let thumbUrls = [];
+function revokeThumbs(){
+  thumbUrls.forEach(u => { try{ URL.revokeObjectURL(u); }catch(e){} });
+  thumbUrls = [];
+}
+
+function renderList(){
+  const box = $('#songs');
+  paintQ();
+  revokeThumbs();
+  if(!songs.length){
+    box.innerHTML = '<div class="empty">这个文件夹里没找到音频文件。<br>支持 mp3 / flac / m4a / aac / ogg / wav / ncm。<br><br>歌可能藏在更深一层，比如网易云的<br>Download/netease/cloudmusic/Music —— 再选一次到那一层试试。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  songs.forEach((s, i) => {
+    const p = nameOf(s.name);
+    const el = document.createElement('div');
+    el.className = 'song';
+    const ms = statText(STATS[s.name]);
+    /* 首字占位块：取歌名的第一个字符（日文/中文都是 1em 宽，不会撑破 44px） */
+    const one = (p.title || '♪').trim().slice(0, 1) || '♪';
+    el.innerHTML = '<div class="n">' + (i + 1) + '</div>' +
+      '<div class="cv"><span class="cvc">' + esc(one) + '</span></div>' +
+      '<div class="t"><div class="ti"><span class="tt">' + esc(p.title) + '</span>' +
+      '<div class="badge lr' + (isLearned(s.name) ? '' : ' hidden') + '">✓会</div>' +
+      '<div class="badge bd hidden">词</div></div>' +
+      '<div class="ar"><span class="aa">' + (p.artist ? esc(p.artist) : '') + '</span>' +
+      (ms ? '<span class="ms">' + ms + '</span>' : '') + '</div></div>';
+    /* 占位块的底色按歌名哈希散开：同一首歌永远是同一个颜色，一列扫下去有节奏又不吵 */
+    const cvEl = el.querySelector('.cv');
+    const chEl = el.querySelector('.cvc');
+    let h = 0;
+    for(let k = 0; k < s.name.length; k++) h = (h * 31 + s.name.charCodeAt(k)) % 360;
+    cvEl.style.background = 'hsl(' + h + ' 26% 93%)';
+    chEl.style.color = 'hsl(' + h + ' 22% 44%)';
+    el.onclick = () => openSong(i);
+    /* 点徽章只切换标记，不打开这首歌 */
+    const lb = el.querySelector('.lr');
+    lb.onclick = async ev => {
+      ev.stopPropagation();
+      const on = await toggleLearned(s.name);
+      renderList();
+      toast(on ? ('已标记学完：' + p.title) : ('已取消标记：' + p.title));
+    };
+    box.appendChild(el);
+    DB.get('lyr:' + s.name).then(rec => { if(rec) el.querySelector('.bd').classList.remove('hidden'); }).catch(()=>{});
+    /* 封面只读库里那条（相册选的 / 贴链接换的 / 以前从文件里抠出来存下的），
+       不为了列表再解码一遍音频 —— 没存过就一直是首字占位块。
+       进播放页换过封面再回来，renderList 会重跑，这里自然就是新图 */
+    DB.get('cover:' + s.name).then(rec => {
+      if(!rec || !el.isConnected) return;
+      let url = '';
+      if(rec.b instanceof Blob) url = URL.createObjectURL(rec.b);
+      else if(rec.u) url = rec.u;
+      if(!url) return;
+      if(url.indexOf('blob:') === 0) thumbUrls.push(url);
+      const img = document.createElement('img');
+      img.alt = '';
+      /* 图挂了（链接过期 / 离线）就退回占位块，别留一个破图标 */
+      img.onerror = () => { img.remove(); };
+      /* 加载成功才把首字撤掉：撤的必须是那个 span，不能写 cvEl.textContent=''——
+         那会连刚插进去的 img 一起删掉（textContent 会清空所有子节点） */
+      img.onload = () => { if(chEl.isConnected) chEl.remove(); };
+      img.src = url;
+      cvEl.appendChild(img);
+    }).catch(()=>{});
+  });
+}
+
+/* ================= 打开歌曲 ================= */
+/* 只有一种情况接上次的位置：关掉页面再打开、自动恢复上次那首（opts.auto）。
+   其余入口——点歌单、点播放列表、上一首/下一首、播完自动切——一律从头播。
+   opts.auto：不自动播（等用户点播放）、文件读不到就静静退回歌单。
+   任何情况下都不自动弹歌词面板，要贴歌词自己点右上「词」 */
+async function openSong(i, opts){
+  const auto = !!(opts && opts.auto);
+  const s = songs[i];
+  if(!s) return;
+  savePos();
+  await flushStats();          /* 换歌前把上一首的收听时长落盘 */
+  const oldUrl = cur && cur.url;
+  stopLoop();
+  follow = true;
+  jumpTop();
+  lines = []; curIdx = -1; loopIdx = -1; loopOn = false; $('#btnLoop').classList.remove('act');
+  abReset();                   /* 选段是这一次打开里的临时状态，换歌就作废 */
+  /* 查词面板还开着的话，它记的是上一首的行号；切歌后必须清掉，
+     否则接着点「注音/释义」会把词写到新歌头上 */
+  wsIdx = -1; wsPick = ''; wsPickLemma = '';
+  $('#wordSheet').classList.add('hidden');
+  setShift(false);
+  if(queue.length !== songs.length) rebuildQueue(i);
+  qi = Math.max(0, queue.indexOf(i));
+
+  cur = { name: s.name, getFile: s.getFile, url: '', rec: null };
+  paintQ();
+  paintLearned();
+  paintStat();
+  paintCover('', s.name);      /* 先清掉上一首的封面，别让旧图挂着 */
+  if(!$('#qSheet').classList.contains('hidden')) renderQueue();
+  $('#pTitle').innerHTML = nameHTML(s.name);
+  /* 切歌立刻换掉媒体卡片上的歌名：ncm 要解密、flac 要读一会儿，
+     不先改的话锁屏上还挂着上一首的名字 */
+  msSetMetadata(s.name);
+  /* 别用 'none'：那是明确告诉 Chrome「这一页没有媒体了」，卡片会被立刻撤掉。
+     ncm 解密要几秒，通知就消失几秒再重新出现——看起来就是「通知老掉」。
+     'paused' 的含义是「有媒体、只是没在走」，卡片留在原地，解密完接着播。 */
+  msSetState('paused');
+  $('#pTime').textContent = '0:00 / 0:00';
+  $('#lyrics').innerHTML = '<div class="empty">正在读取…</div>';
+  $('#list').classList.add('hidden');
+  $('#player').classList.remove('hidden');
+
+  let file;
+  try{ file = await s.getFile(); }
+  catch(e){
+    toast('读不到这个文件，可能已移动或被删了');
+    if(auto){ $('#player').classList.add('hidden'); $('#list').classList.remove('hidden'); }
+    else $('#lyrics').innerHTML = '<div class="empty">这个文件读不出来，可能被移动或删除了。<br>回到歌单重新选一首。</div>';
+    return;
+  }
+  DB.set('last', { name: s.name }).catch(()=>{});
+
+  /* 网易云下载的 .ncm：本地解成普通音频再喂给播放器 */
+  let ncmArt = null;           /* ncm 文件里自带的封面，解密时顺手拿 */
+  if(IS_NCM.test(s.name)){
+    if(ncmMemo.name !== s.name) toast('正在解密 ncm…');
+    try{
+      const got = await ncmAsPlayable(file, s.name);
+      file = got.blob;
+      if(got.cover && got.cover.length) ncmArt = got.cover;
+      if(got.meta && got.meta.musicName && !NAMES[s.name]) $('#pTitle').innerHTML = '<span class="nm">' + esc(got.meta.musicName) + '</span>';
+    }catch(e){
+      $('#lyrics').innerHTML = '<div class="empty">这个 ncm 解不开：' + esc(e.message || e) + '<br>换 mp3/flac 试试</div>';
+      toast('ncm 解密失败');
+      return;
+    }
+  }
+
+  /* 只有恢复上次那首才取位置；其余入口直接 0 */
+  pendingPos = auto ? ((await DB.get('pos:' + s.name)) || 0) : 0;
+  cur.rec = (await DB.get('lyr:' + s.name)) || null;
+  keyShift = (await DB.get('key:' + s.name)) || 0;
+  paintKey();
+
+  cur.url = URL.createObjectURL(file);
+  au.src = cur.url;
+  au.load();
+  au.playbackRate = rate;
+
+  /* 旧地址不能马上撤销：上一首若还在加载中，撤销它会让元素进入 error 状态、新歌也播不出来。
+     等新的一份起来之后再回收。 */
+  if(oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 5000);
+
+  /* 封面不挡播放：库里有就读库，没有就现从文件里抠，抠不到就显示音符占位 */
+  loadCover(s.name, ncmArt, file);
+
+  /* 先起播再算注音：注音要等词典（首次 18MB），不能让声音等着它 */
+  if(!auto) beginPlay();
+
+  if(cur.rec) await buildLines();
+  else {
+    $('#lyrics').innerHTML = '<div class="empty">这首歌还没有歌词。<br>' +
+      '<button class="emptybtn" id="emptyLyric">贴歌词</button></div>';
+    const eb = $('#emptyLyric');
+    if(eb) eb.onclick = () => $('#btnLyric').onclick();
+  }
+}
+
+/* 切歌/点歌后直接开播 */
+function beginPlay(){
+  au.play().catch(err => {
+    if(err && err.name === 'NotAllowedError') toast('浏览器拦了自动播放，点一下播放键');
+  });
+}
+
+/* ================= 构建注音行 ================= */
+/* 时间点优先级：手工时间（老记录） > 网易云时间轴 > 粘贴自带时间轴 > 前后锚点均分，
+   最后整体加上这首歌的平移量 rec.shift。 */
+function recalcTimes(){
+  const rec = cur && cur.rec;
+  if(!rec || !rec.entries || !rec.entries.length || !lines.length) return;
+  const ents = rec.entries, n = ents.length;
+  const dur = isFinite(au.duration) && au.duration > 0 ? au.duration : 0;
+  const man = rec.manual || {}, at = rec.autoT || [];
+  const t = new Array(n).fill(null);
+  for(let i = 0; i < n; i++){
+    if(man[i] != null) t[i] = man[i];
+    else if(at[i] != null) t[i] = at[i];
+    else if(rec.hasTs && ents[i].t != null) t[i] = ents[i].t;
+  }
+  /* 没有时间点的行，夹在前后锚点之间按行数均分 */
+  let prev = -1;
+  for(let i = 0; i <= n; i++){
+    if(i < n && t[i] == null) continue;
+    if(i - prev > 1){
+      const s = prev < 0 ? 0 : t[prev];
+      const e = i < n ? t[i] : (dur || (prev < 0 ? 0 : t[prev] + 3 * (n - prev)));
+      const step = Math.max(0, e - s) / (i - prev);
+      for(let k = 1; k < i - prev; k++) t[prev + k] = s + step * k;
+    }
+    prev = i;
+  }
+  /* 整首歌统一平移：偏差多半来自片头静音或版本差异，整体挪一下就够了。
+     负数顶到 0 为止，不往负数时间上写。 */
+  const sh = +rec.shift || 0;
+  for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh);
+  for(let i = 1; i < lines.length; i++){
+    if(lines[i].t < lines[i-1].t + 0.1) lines[i].t = lines[i-1].t + 0.1;
+  }
+}
+
+async function buildLines(){
+  const rec = cur.rec;
+  if(!rec || !rec.entries || !rec.entries.length){ lines = []; renderLyrics(); return; }
+  await getTokenizer();
+  applyDict(rec.dict);
+  lines = rec.entries.map(e => ({ t: 0, jp: e.jp || '', zh: e.zh || '', html: '' }));
+  for(let i = 0; i < lines.length; i++) lines[i].html = await annotate(lines[i].jp, i);
+  recalcTimes();
+  renderLyrics();
+  syncCur(true);
+  if(shifting) paintShift();
+}
+
+function renderLyrics(){
+  const box = $('#lyrics');
+  paintPad();                  /* 上下留白先按当前可视高度量好，第一句才能一进来就居中 */
+  box.innerHTML = '';
+  if(!lines.length) return;
+  const frag = document.createDocumentFragment();
+  lines.forEach((ln, i) => {
+    const el = document.createElement('div');
+    const jp = ln.html || esc(ln.jp);
+    /* 有释义的行注音要占两行，单独给一个更大的行距，免得压到上一行 */
+    el.className = 'line' + (allTr ? ' open' : '') + (jp.indexOf('data-g="') >= 0 ? ' hasgl' : '');
+    el.dataset.i = i;
+    el.innerHTML = '<button class="tk" aria-label="从这句开始播"></button><div class="body"><div class="jp">' + jp + '</div>' +
+      (ln.zh ? '<div class="tr"><div class="trc"><div class="tri">' + esc(ln.zh) + '</div></div></div>' : '') + '</div>';
+    el.onclick = () => onLineTap(i, el);
+    /* 行首三角：从这句播。以前这个位置只是装饰，点了会穿透到句子上去展开译文 */
+    const tk = el.querySelector('.tk');
+    tk.onclick = ev => { ev.stopPropagation(); seekToLine(i, true); };
+    /* 双击句子：查词（不用拖光标选字） */
+    el.ondblclick = ev => { ev.stopPropagation(); openWords(i); };
+    ln.el = el;
+    frag.appendChild(el);
+  });
+  box.appendChild(frag);
+  paintAb();                   /* 重画歌词会把区间底纹一起冲掉，顺手补回来 */
+}
+
+/* 全部译文开关：一次性给所有行加/去 .open，之后单句点击照常覆盖
+   展开/收起会改变每一行的高度，当前句跟着往上/往下漂 —— 所以这里同时做两件事：
+   ①挂 .notrans 把过渡关掉，高度一步到位；②同一次操作里把当前句钉回原高度。
+   不然就是「高亮先滑走、再滑回来」，像是自己乱跳 */
+let allTr = false;
+function applyAllTr(on){
+  allTr = !!on;
+  const box = $('#lyrics');
+  if(box) box.classList.add('notrans');
+  document.querySelectorAll('#lyrics .line').forEach(el => el.classList.toggle('open', allTr));
+  pinCur();
+  /* 两帧之后再恢复过渡：一帧不够，样式还没重算完就放开会被浏览器合并成一次过渡 */
+  requestAnimationFrame(() => requestAnimationFrame(() => { if(box) box.classList.remove('notrans'); }));
+  paintTr();
+}
+/* 「全译」和「全注」一套显示逻辑：开着蓝圈蓝底蓝字，关着灰圈灰底（同一个盒子大小） */
+function paintTr(){
+  const b = $('#btnTr');
+  if(!b) return;
+  b.classList.toggle('act', allTr);
+  b.classList.toggle('off', !allTr);
+}
+function onLineTap(i, el){
+  /* 选段进行中点歌词 = 设端点，绝不能顺手把译文展开 */
+  if(abPick){ abPickPoint(i); return; }
+  el.classList.toggle('open');
+  /* 展开的是当前句或它上面的句子时，当前句会被顶走；下面的句子不影响，别乱动视口 */
+  if(i <= curIdx) pinCur();
+}
+
+/* 全曲注音的开关状态：只改显示，存储里的注音一个字都不动 */
+let noRuby = false;
+function paintRuby(){
+  document.body.classList.toggle('noruby', noRuby);
+  const b = $('#btnRuby');
+  if(!b) return;
+  b.classList.toggle('act', !noRuby);
+  b.classList.toggle('off', noRuby);
+  b.setAttribute('aria-pressed', noRuby ? 'false' : 'true');
+}
+
+/* 点行首三角：从这句播。
+   顺带把「跟随」重新打开：以前手动滑走以后 follow=false，点三角只换高亮、视口一动不动，
+   还得再点一次「回到当前句」才看得见 —— 点三角本身就是「我要听这句」，那就该滚到正中 */
+function seekToLine(i, hard){
+  if(!lines[i]) return;
+  try{ au.currentTime = Math.max(0, lines[i].t); }catch(e){}
+  curIdx = i;
+  if(loopOn){ loopIdx = i; }
+  follow = true;
+  if(centerTimer){ clearTimeout(centerTimer); centerTimer = 0; }
+  paintCur();
+  if(hard) au.play().catch(()=>{});
+}
+
+/* ================= 播放循环 ================= */
+function loopCheck(){
+  if(!loopOn || loopIdx < 0 || !lines[loopIdx]) return false;
+  const s = lines[loopIdx].t;
+  const e = lines[loopIdx+1] ? lines[loopIdx+1].t : au.duration;
+  if(!isFinite(e) || e <= s) return false;
+  if(au.currentTime >= e - 0.02){ au.currentTime = s; return true; }
+  return false;
+}
+
+/* ================= 选段（A-B）循环 ================= */
+/* 区间用行号记：从 A 的起点播到 B 的终点（B 是最后一句就用整首时长），然后跳回 A。
+   和「单句」互斥；只在这首歌的这一次打开里有效，不落盘 */
+function abRange(){
+  if(!abOn || abB < 0 || abA < 0 || abB < abA || !lines[abA]) return null;
+  const s = lines[abA].t;
+  const e = lines[abB + 1] ? lines[abB + 1].t : au.duration;
+  if(!isFinite(e) || e <= s) return null;
+  return { s, e };
+}
+
+function abCheck(){
+  const r = abRange();
+  if(!r) return false;
+  if(au.currentTime >= r.e - 0.02){ au.currentTime = r.s; return true; }
+  return false;
+}
+
+/* 按钮和区间底纹一起重画：按钮上直接显示现在处在哪一步，就不必靠 toast 记 */
+function paintAb(){
+  const on = abOn && abB >= abA;
+  document.querySelectorAll('#lyrics .line').forEach(el => {
+    el.classList.toggle('ab', on && +el.dataset.i >= abA && +el.dataset.i <= abB);
+  });
+  const b = $('#btnAb');
+  if(!b) return;
+  b.classList.toggle('act', abOn);
+  b.textContent = abPick ? (abA < 0 ? '选A' : '选B') : (on ? 'A-B' : '选段');
+}
+
+function abReset(){
+  abOn = false; abPick = false; abA = -1; abB = -1;
+  document.querySelectorAll('#lyrics .line.ab').forEach(el => el.classList.remove('ab'));
+  const b = $('#btnAb');
+  if(b){ b.classList.remove('act'); b.textContent = '选段'; }
+}
+
+/* 选段过程中点歌词 = 设端点，不展开译文 */
+function abPickPoint(i){
+  if(abA < 0){
+    abA = i;
+    paintAb();
+    toast('A = 第 ' + (i + 1) + ' 句，再点一句当结尾 B');
+    return;
+  }
+  /* 点在 A 上面就自动对调：不用让人退出来重选一遍 */
+  let a = abA, b = i;
+  if(b < a){ const t = a; a = b; b = t; }
+  abA = a; abB = b; abPick = false;
+  if(!abRange()){ toast('这一句还没有时间点，换一句试试'); abReset(); return; }
+  paintAb();
+  /* 设完立刻从 A 开播：选段就是为了反复磨这几句，再点一次播放是多余动作 */
+  seekToLine(a, true);
+  startTick();
+  toast('循环第 ' + (a + 1) + '–' + (b + 1) + ' 句');
+}
+
+function tick(){
+  if(au.paused){ rafId = 0; return; }
+  rafId = requestAnimationFrame(tick);
+  if(!au.duration) return;
+  const t = au.currentTime;
+
+  if(abOn){
+    if(abCheck()) return;
+    syncCur(false);
+    updProgress(t);
+    return;
+  }
+  if(loopOn && loopIdx >= 0 && lines[loopIdx]){
+    if(loopCheck()) return;
+    if(curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
+    updProgress(t);
+    return;
+  }
+  syncCur(false);
+  updProgress(t);
+}
+
+/* 页面进后台时 rAF 会暂停，用 timeupdate 兜住单句 / 选段循环 */
+au.addEventListener('timeupdate', () => {
+  if(abCheck()) return;
+  if(loopCheck() && curIdx !== loopIdx){ curIdx = loopIdx; paintCur(); }
+});
+
+let pTimeTxt = '';
+function updProgress(t){
+  /* 时间标签一秒才变一次，却原来每帧都重写一遍 textContent——那是一次布局失效，
+     跟滚动动画抢同一帧。缓存一下字符串，只有真的变了才写 */
+  const txt = fmt(t) + ' / ' + fmt(au.duration);
+  if(txt !== pTimeTxt){ pTimeTxt = txt; $('#pTime').textContent = txt; }
+  msSetPos();
+  if(scrubbing) return;
+  const p = au.duration ? t / au.duration : 0;
+  const el = $('#seek');
+  el.value = Math.round(p * 10000);
+  el.style.setProperty('--p', (p*100) + '%');
+}
+
+function syncCur(force){
+  if(!lines.length) return;
+  let idx = -1;
+  for(let i = 0; i < lines.length; i++){ if(lines[i].t <= au.currentTime + 0.01) idx = i; else break; }
+  /* 前奏里（第一句还没到）就停在第 1 句：不这么兜的话整页一行高亮都没有，
+     看着像「歌词不动了」，还得手动点一下才回来 */
+  if(idx < 0) idx = 0;
+  if(idx !== curIdx || force){ curIdx = idx; paintCur(); }
+}
+
+/* ================= 当前句居中 ================= */
+/* follow=true 时当前句自动滚到可视区正中；手指一滑就停止跟随，
+   「回到当前句」按钮恢复。
+   判定方式：自己推的滚动（animId 非 0）和 progScrolling 期间的 scroll 事件一律忽略，
+   手指一碰由 handOffScroll 立刻打断动画。
+   旧实现用「距上次程序滚动 >700ms 即算用户滑动」，但切歌回顶本身就是一次
+   长距离动画，时间戳又还停在上一首，新歌一开就被误判成用户滑动，
+   follow 直接关掉，于是高亮一路往下走却不再回正。 */
+let follow = true, centerTimer = 0, progScrolling = false, progTimer = 0;
+/* 程序最后一次把 scrollTop 写成了多少。scroll 事件是异步派发的，慢机型上可能
+   晚于 progTimer 才到，那时 progScrolling 已经放开，就会被当成「用户滑动」把跟随关掉
+   （表现是：切一下译文，高亮就再也不回正了）。有了这个数，位置对得上就认下 */
+let progTop = -1;
+
+function endProgScroll(){
+  /* 动画还在跑就别解锁：每写一次 scrollTop 浏览器都会补发一个 scrollend，
+     提前清掉 progScrolling 的话，下一帧那条 scroll 事件就没人挡了，
+     会被当成用户滑动、把跟随关掉（表现为切两句之后歌词就不回正了） */
+  if(animId) return;
+  progScrolling = false;
+  clearTimeout(progTimer);
+  progTimer = 0;
+}
+
+/* ---------- 自绘滚动动画 ---------- */
+/* 原来用 box.scrollTo({behavior:'smooth'})：时长和缓动都归浏览器定，切下一句
+   只挪一行时被压成很短的一段，iOS 上还是主线程逐帧插值，看着就是「跳着走」。
+   改成 rAF 自己插值：rAF 天然跟屏幕刷新率同步，60/90/120Hz 屏自动跑满，
+   不用为不同屏幕写分支。
+   帧率上限 120 —— 手机是自动刷新率，运行在几 Hz 事先不知道，所以上限要放到
+   够高，让 120Hz 屏一帧不丢；只有比 120 更快的屏（144/165）才会真的丢帧。 */
+const MAX_FPS = 120, FRAME_GAP = 1000 / MAX_FPS;
+let animId = 0, animT0 = 0, animDur = 0, animFrom = 0, animTo = 0, animNext = 0, animBox = null;
+
+function stopCenterAnim(){
+  if(animId){ cancelAnimationFrame(animId); animId = 0; }
+}
+
+function animStep(now){
+  animId = 0;
+  /* 节拍是累加出来的，不是「距上一帧不足一个间隔就丢」——那样在刷新率是上限
+     整数倍的屏上会正好掉成一半。累加才凑得出平均 120。位置按真实时间算，
+     丢帧也不拖慢动画。
+     容差给到半帧：屏幕本身就在 120Hz 时帧间隔和预算几乎相等，几毫秒抖动不该
+     被判成「超了」而丢一帧（那反而多出一次 16ms 的停顿，更明显）。 */
+  if(now - animNext < -FRAME_GAP * 0.5){ animId = requestAnimationFrame(animStep); return; }
+  animNext = Math.max(now, animNext + FRAME_GAP);
+  const p = animDur > 0 ? Math.min(1, (now - animT0) / animDur) : 1;
+  /* ease-out cubic：起手快、收尾稳，切句时没有「慢慢起步」的拖沓感 */
+  const e = 1 - Math.pow(1 - p, 3);
+  if(animBox) animBox.scrollTop = animFrom + (animTo - animFrom) * e;
+  if(p < 1){ animId = requestAnimationFrame(animStep); return; }
+  if(animBox) animBox.scrollTop = animTo;
+  progTop = Math.round(animTo);
+  /* 收尾不能当场解锁：最后一帧写下的 scrollTop 会在「下一帧的 rAF 之前」派发
+     scroll 事件，那时 animId 已经归零，只剩 progScrolling 挡着。当场清掉的话
+     这次事件就成了「用户滑动」，跟随被误关、高亮一路往下走却不再回正。
+     所以再等一帧，让事件先落地 */
+  requestAnimationFrame(() => { endProgScroll(); checkFab(); });
+}
+
+function startCenterAnim(box, to, dist){
+  stopCenterAnim();
+  animBox = box;
+  animFrom = box.scrollTop;
+  animTo = to;
+  /* 按距离定长：一行 64px ≈ 212ms，跨半屏 400px ≈ 380ms，封顶 520ms。
+     短距离要的是跟手，长距离（单句循环回顶）才需要看清过程 */
+  animDur = Math.min(520, 180 + dist * 0.5);
+  animT0 = performance.now();
+  animNext = 0;
+  animId = requestAnimationFrame(animStep);
+}
+
+/* 手指一碰就把动画交还给用户，不等它跑完——否则手指往下拖、视口还在往回拽。
+   不立刻清 progScrolling：留 90ms 让动画最后一帧的 scroll 事件落地，
+   免得被当成用户滑动、把跟随误关掉 */
+function handOffScroll(){
+  if(!animId) return;
+  progTop = -1;
+  stopCenterAnim();
+  clearTimeout(progTimer);
+  progTimer = setTimeout(endProgScroll, 90);
+}
+
+/* 瞬时回顶：哪怕不是平滑滚动，scrollTop 一变也会触发一次 scroll 事件，
+   不挡一下就会被当成用户滑动，follow 立刻被关。 */
+function jumpTop(){
+  stopCenterAnim();
+  progScrolling = true;
+  progTop = 0;
+  clearTimeout(progTimer);
+  progTimer = setTimeout(endProgScroll, 150);
+  $('#lyrics').scrollTop = 0;
+}
+
+/* 上下各留「可视高度的一半」：第一句、最后一句也能滚到正中。
+   以前只在中间几句能做到居中，歌头和歌尾被 scrollTop 的 0/最大值卡住，
+   高亮会贴着上下边缘走 —— 看着就是「位置不固定」。
+   只在数字真的变了才写样式，免得每帧改 padding 触发重排 */
+let padH = -1;
+function paintPad(){
+  const box = $('#lyrics');
+  if(!box) return;
+  const h = box.clientHeight;
+  if(!h) return;
+  const pad = Math.round(h / 2);
+  if(pad === padH) return;
+  padH = pad;
+  box.style.paddingTop = pad + 'px';
+  box.style.paddingBottom = pad + 'px';
+}
+
+/* 当前句该滚到哪：让「句子的竖直中心」对齐「可视区中心」 */
+function centerTarget(){
+  const box = $('#lyrics');
+  const el = lines[curIdx] && lines[curIdx].el;
+  if(!box || !el) return null;
+  const er = el.getBoundingClientRect(), br = box.getBoundingClientRect();
+  const target = box.scrollTop + (er.top - br.top) - (box.clientHeight - el.offsetHeight) / 2;
+  const max = Math.max(0, box.scrollHeight - box.clientHeight);
+  return Math.max(0, Math.min(max, target));
+}
+
+/* instant=true：不带动画，一步到位。只有「把当前句钉在原位」用得到
+   （展开/收起译文、注音之后行高变了，当前句会漂走） */
+function centerCur(instant){
+  if(!follow) return;
+  const box = $('#lyrics');
+  paintPad();
+  const top = centerTarget();
+  if(top == null) return;
+  /* 位置本来就对（第一句贴顶时常见）就别开保护，否则会白吞 1.2 秒的用户滑动 */
+  if(Math.abs(top - box.scrollTop) < 1){ stopCenterAnim(); endProgScroll(); return; }
+  if(instant){
+    /* 写 scrollTop 一定会派发 scroll，不立起 progScrolling 就会被当成用户滑动。
+       另外记下目标位置：事件要是在 progTimer 之后才到，靠它对账 */
+    stopCenterAnim();
+    progScrolling = true;
+    progTop = Math.round(top);
+    clearTimeout(progTimer);
+    progTimer = setTimeout(endProgScroll, 260);
+    box.scrollTop = top;
+    return;
+  }
+  const dist = Math.abs(top - box.scrollTop);
+  progScrolling = true;
+  clearTimeout(progTimer);
+  /* 兜底：rAF 被浏览器掐掉（切后台）时也能解除，别把用户滑动一直吞掉。
+     必须长于动画本身，正常收尾由 animStep 自己调 endProgScroll */
+  progTimer = setTimeout(endProgScroll, 900 + Math.min(1800, dist));
+  startCenterAnim(box, top, dist);
+}
+
+/* 把当前句钉回原位：行高变了（展开译文、开关注音）就立刻校一次，不带过渡 */
+function pinCur(){
+  if(!follow) return;
+  centerCur(true);
+  checkFab();
+}
+
+function scheduleCenter(){
+  if(!follow) return;
+  if(centerTimer) return;
+  centerTimer = setTimeout(() => { centerTimer = 0; centerCur(); }, 70);
+}
+
+function paintCur(){
+  lines.forEach((ln, i) => { if(ln.el) ln.el.classList.toggle('cur', i === curIdx); });
+  scheduleCenter();
+  checkFab();
+}
+
+function checkFab(){
+  const box = $('#lyrics'), el = lines[curIdx] && lines[curIdx].el;
+  const fab = $('#fab');
+  if(!el){ fab.classList.add('hidden'); return; }
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const visible = r.bottom > b.top + 8 && r.top < b.bottom - 8;
+  /* 跟着走且当前句就在眼前 → 不用按钮；不跟随时一直留着，随时能回去 */
+  fab.classList.toggle('hidden', follow && visible);
+}
+
+/* ================= 控制 ================= */
+function togglePlay(){
+  if(au.paused){ au.play().catch(e => toast('播放失败：' + e.message)); }
+  else au.pause();
+}
+au.addEventListener('play', () => { $('#btnPlay').classList.add('on'); startTick(); msSetState('playing'); msSetPos(true); });
+au.addEventListener('pause', () => { $('#btnPlay').classList.remove('on'); savePos(); msSetState('paused'); msSetPos(true); });
+
+/* ================= 屏幕常亮 ================= */
+/* 纯音频播放不会阻止系统息屏（只有视频会），边听边看歌词时屏会自己黑。
+   播放期间申请 Screen Wake Lock，暂停时释放；页面被切到后台时浏览器会
+   自动释放（规范行为），回到前台且仍在播放时重新取一次。
+   不支持该 API 或被拒（省电模式、电量过低）就静默降级，不影响播放。 */
+let wakeLock = null, wakeWanted = false, wakePending = false;
+
+async function wakeAcquire(){
+  wakeWanted = true;
+  /* play 和 visibilitychange 可能同时打进来，用一个 pending 挡住重复申请 */
+  if(wakeLock || wakePending || !navigator.wakeLock) return;
+  wakePending = true;
+  try{
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  }catch(e){ wakeLock = null; }
+  finally{ wakePending = false; }
+}
+
+function wakeRelease(){
+  wakeWanted = false;
+  const w = wakeLock;
+  wakeLock = null;
+  /* release() 返回 Promise；已经失效的锁再释放会 reject，静默吞掉 */
+  if(w){ try{ Promise.resolve(w.release()).catch(()=>{}); }catch(e){} }
+}
+
+au.addEventListener('play', wakeAcquire);
+au.addEventListener('pause', wakeRelease);
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && wakeWanted && !au.paused) wakeAcquire();
+});
+function startTick(){ if(!rafId) rafId = requestAnimationFrame(tick); }
+function stopLoop(){ if(rafId){ cancelAnimationFrame(rafId); rafId = 0; } }
+
+/* 恢复位置该落在哪一秒：0 表示从头。
+   离结尾不足 5 秒的不接（一按播放就跳下一首，反而像坏了）。 */
+function resumeTarget(pos, dur){
+  if(!(pos > 0) || !isFinite(dur) || dur <= 0) return 0;
+  return pos < dur - 5 ? pos : 0;
+}
+
+au.addEventListener('loadedmetadata', () => {
+  /* 恢复上次那首：停在上次的位置 */
+  const rt = resumeTarget(pendingPos, au.duration);
+  if(rt > 0){
+    try{ au.currentTime = rt; }catch(e){}
+    syncCur(true);
+    toast('上次停在这里 ' + fmt(rt) + '，点播放接着听', 3000);
+  }
+  pendingPos = 0;
+  updProgress(au.currentTime);
+  if(cur){
+    /* 时长有了，媒体卡片这时候才画得出进度条 */
+    msSetMetadata(cur.name);
+    msSetPos(true);
+    /* 元数据还没到就构建过的，等时长有了按句重排一次 */
+    if(cur.rec && !cur.rec.hasTs && lines.length && lines[lines.length-1].t === 0){
+      buildLines().catch(()=>{});
+    }
+  }
+});
+
+$('#btnPlay').onclick = togglePlay;
+
+/* ================= 播放模式 ================= */
+const MODE_TXT = { list: '列表循环', one: '单曲循环', shuffle: '随机播放' };
+/* 按钮上就直接写全称：原来的「循环 / 单曲 / 随机」两个字看不出到底会怎么播，
+   而且「单曲」和旁边那颗单句循环的「单句」摆在一起，根本分不清谁是谁 */
+
+/* 列表模式下顺序就是 0..n-1；随机模式洗一次牌，绝不用每次 random 抽（会连播同一首） */
+function rebuildQueue(curSongIdx){
+  const n = songs.length, arr = [];
+  for(let i = 0; i < n; i++) arr.push(i);
+  if(mode === 'shuffle'){
+    for(let i = n - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    const p = arr.indexOf(curSongIdx);
+    if(p > 0){ arr.splice(p, 1); arr.unshift(curSongIdx); }
+  }
+  queue = arr;
+  qi = Math.max(0, queue.indexOf(curSongIdx));
+}
+
+function curSongIdx(){
+  return cur ? songs.findIndex(s => s.name === cur.name) : -1;
+}
+
+function paintMode(){
+  $('#btnMode').innerHTML = (MODE_TXT[mode] || MODE_TXT.list) + '<span class="car">▾</span>';
+  $('#modeMenu').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === mode));
+}
+
+function setMode(m){
+  if(!MODE_TXT[m]) return;
+  mode = m;
+  DB.set('mode', m).catch(()=>{});
+  rebuildQueue(curSongIdx());
+  paintMode();
+  paintQ();
+  $('#modeMenu').classList.add('hidden');
+  if(!$('#qSheet').classList.contains('hidden')) renderQueue();
+  toast(MODE_TXT[m]);
+}
+
+/* auto=播完自动切：此时「单曲循环」要拦住；手动点下一首则照切 */
+function playNext(auto){
+  if(!songs.length) return;
+  if(auto && mode === 'one'){ au.currentTime = 0; au.play().catch(()=>{}); return; }
+  if(queue.length !== songs.length) rebuildQueue(curSongIdx());
+  let n = qi + 1;
+  if(n >= queue.length){
+    if(mode === 'shuffle'){ rebuildQueue(-1); n = 0; }
+    else n = 0;
+  }
+  qi = n;
+  openSong(queue[qi]);
+}
+
+function playPrev(){
+  if(!songs.length) return;
+  if(queue.length !== songs.length) rebuildQueue(curSongIdx());
+  let n = qi - 1;
+  if(n < 0){
+    if(mode === 'shuffle'){ rebuildQueue(-1); n = queue.length - 1; }
+    else n = queue.length - 1;
+  }
+  qi = n;
+  openSong(queue[qi]);
+}
+
+$('#btnNext').onclick = () => playNext(false);
+$('#btnPrev').onclick = playPrev;
+
+/* ================= 播放列表（不离开播放页就能换歌） ================= */
+function paintQ(){
+  const n = songs.length;
+  let k = 0;
+  if(n && cur){
+    const ci = curSongIdx();
+    let p = queue.length === n ? queue.indexOf(ci) : ci;
+    if(p < 0) p = ci;
+    k = p + 1;
+  }
+  $('#qBtn').textContent = n ? (k + '/' + n) : '0/0';
+  $('#qBtn').classList.toggle('hidden', !n);
+}
+
+function renderQueue(){
+  const box = $('#qList');
+  if(!songs.length){
+    box.innerHTML = '<div class="empty">还没有歌曲。<br>回到歌单选一个音乐文件夹。</div>';
+    $('#qSub').textContent = '';
+    return;
+  }
+  if(queue.length !== songs.length) rebuildQueue(curSongIdx());
+  const cn = cur ? cur.name : '';
+  let html = '';
+  queue.forEach((idx, k) => {
+    const s = songs[idx];
+    if(!s) return;
+    const p = nameOf(s.name);
+    /* 歌名行同歌单：歌名 + 两个徽章（「✓会」），徽章跟着歌名走、不另占一列；
+       副标题行左边歌手（有出处就带上）、右边累计时长 */
+    const qms = statText(STATS[s.name]);
+    const qsub = nameSub(s.name);
+    html += '<div class="qrow' + (s.name === cn ? ' on' : '') + '" data-i="' + idx + '">' +
+      '<div class="qn">' + (k + 1) + '</div>' +
+      '<div class="qt"><div class="qi"><span class="tt">' + esc(p.title) + '</span>' +
+      (isLearned(s.name) ? '<div class="qb lr">✓会</div>' : '') +
+      '<div class="qb bd hidden">词</div></div>' +
+      '<div class="qa"><span class="aa">' + esc(qsub) + '</span>' +
+      (qms ? '<span class="ms">' + qms + '</span>' : '') + '</div></div></div>';
+  });
+  box.innerHTML = html;
+  $('#qSub').textContent = (mode === 'shuffle' ? '随机顺序 · ' : '') + queue.length + ' 首';
+  box.querySelectorAll('.qrow').forEach(row => {
+    const s = songs[+row.getAttribute('data-i')];
+    if(!s) return;
+    DB.get('lyr:' + s.name).then(rec => {
+      if(rec){ const b = row.querySelector('.bd'); if(b) b.classList.remove('hidden'); }
+    }).catch(()=>{});
+  });
+}
+
+function openQueue(){
+  renderQueue();
+  $('#qSheet').classList.remove('hidden');
+  const list = $('#qList'), on = list.querySelector('.qrow.on');
+  if(on) list.scrollTop = Math.max(0, on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2);
+}
+function closeQueue(){ $('#qSheet').classList.add('hidden'); }
+
+/* ================= 歌名编辑（点播放页标题） ================= */
+/* 打开播放列表改走右下角 n/N —— 标题栏腾出来给改名用 */
+function openName(){
+  if(!cur){ toast('先打开一首歌'); return; }
+  const n = nameOf(cur.name);
+  $('#nmTitle').value = n.title || '';
+  $('#nmArtist').value = n.artist || '';
+  $('#nmFrom').value = n.from || '';
+  $('#nameSheet').classList.remove('hidden');
+}
+function closeName(){ $('#nameSheet').classList.add('hidden'); }
+
+/* 改完要把所有露脸的地方一起刷新：标题、歌单、播放列表（开着才重画）、锁屏卡片 */
+function paintName(){
+  if(!cur) return;
+  $('#pTitle').innerHTML = nameHTML(cur.name);
+  msSetMetadata(cur.name);
+  if(songs.length) renderList();
+  if(!$('#qSheet').classList.contains('hidden')) renderQueue();
+}
+
+async function saveName(t, a, f){
+  if(!cur) return;
+  const tt = String(t || '').trim(), aa = String(a || '').trim(), ff = String(f || '').trim();
+  if(tt || aa || ff) NAMES[cur.name] = { t: tt, a: aa, f: ff };
+  else delete NAMES[cur.name];
+  await DB.set('meta', NAMES).catch(()=>{});
+  paintName();
+}
+
+$('#nmSave').onclick = async () => {
+  await saveName($('#nmTitle').value, $('#nmArtist').value, $('#nmFrom').value);
+  closeName();
+  toast('已更新歌名');
+};
+$('#nmCancel').onclick = closeName;
+$('#nmReset').onclick = async () => {
+  if(!cur) return;
+  delete NAMES[cur.name];
+  await DB.set('meta', NAMES).catch(()=>{});
+  paintName();
+  openName();          /* 面板里回填成文件名解析的结果，确认一下就存 */
+  toast('已还原成文件名');
+};
+$('#nameSheet').onclick = e => { if(e.target.id === 'nameSheet') closeName(); };
+['nmTitle', 'nmArtist', 'nmFrom'].forEach(id => {
+  $('#' + id).addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){ ev.preventDefault(); $('#nmSave').click(); }
+  });
+});
+
+$('#qBtn').onclick = openQueue;
+$('#pTitle').onclick = openName;
+$('#qClose').onclick = closeQueue;
+$('#qSheet').onclick = e => { if(e.target.id === 'qSheet') closeQueue(); };
+$('#qList').onclick = e => {
+  const row = e.target.closest('.qrow');
+  if(!row) return;
+  const i = +row.getAttribute('data-i');
+  closeQueue();
+  if(cur && songs[i] && songs[i].name === cur.name){ toast('正在放这首'); return; }
+  qi = Math.max(0, queue.indexOf(i));
+  openSong(i);
+};
+
+$('#btnMode').onclick = e => {
+  e.stopPropagation();
+  $('#modeMenu').classList.toggle('hidden');
+};
+$('#modeMenu').onclick = e => {
+  const b = e.target.closest('button[data-m]');
+  if(b) setMode(b.getAttribute('data-m'));
+};
+document.addEventListener('click', () => {
+  $('#modeMenu').classList.add('hidden');
+  $('#keyMenu').classList.add('hidden');
+});
+
+/* ================= 调（半音档位） ================= */
+function paintKey(){
+  const b = $('#btnKey');
+  if(!b) return;
+  b.textContent = '音调' + (keyShift === 0 ? '' : (keyShift > 0 ? '+' + keyShift : '' + keyShift));
+  b.classList.toggle('act', keyShift !== 0);
+  const box = $('#keyMenu');
+  if(box) box.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.k === keyShift));
+  fitTools();
+}
+
+/* 两行工具行各量各的：哪一行真的溢出了，才把紧凑档挂到那一行上 */
+function fitTools(){
+  document.querySelectorAll('.tools').forEach(t => {
+    t.classList.remove('cramp');
+    if(t.scrollWidth > t.clientWidth + 1) t.classList.add('cramp');
+  });
+}
+window.addEventListener('resize', fitTools);
+/* 转屏/分屏后可视高度变了，上下留白要跟着重算，否则高亮位置会偏 */
+let padTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(padTimer);
+  padTimer = setTimeout(() => {
+    padH = -1;
+    paintPad();
+    if(follow) centerCur(true);
+  }, 140);
+});
+/* 字体晚于首屏到位时会差一两个像素，等字体稳定再量一次 */
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTools).catch(() => {});
+
+/* 9 个档位一次性建好：-4..+4，0 就是原调 */
+(function buildKeyMenu(){
+  const box = $('#keyMenu');
+  if(!box || box.dataset.built) return;
+  box.dataset.built = '1';
+  for(let k = -4; k <= 4; k++){
+    const b = document.createElement('button');
+    b.dataset.k = String(k);
+    b.textContent = k > 0 ? '+' + k : String(k);
+    box.appendChild(b);
+  }
+})();
+
+$('#btnKey').onclick = e => {
+  e.stopPropagation();
+  $('#modeMenu').classList.add('hidden');
+  $('#keyMenu').classList.toggle('hidden');
+};
+$('#keyMenu').onclick = e => {
+  const b = e.target.closest('button[data-k]');
+  if(!b) return;
+  keyShift = +b.dataset.k;
+  paintKey();
+  $('#keyMenu').classList.add('hidden');
+  if(cur && cur.name) DB.set('key:' + cur.name, keyShift).catch(() => {});
+  if(keyShift === 0) toast('原调');
+  else toast((keyShift > 0 ? '升 ' : '降 ') + Math.abs(keyShift) + ' 个半音');
+};
+paintKey();
+
+/* 从头再来（单曲循环、重播都走这里）。
+   只把 currentTime 拉回 0 是不够的：歌词高亮是靠 rAF 里的 syncCur 按时间反推的，
+   回 0 那一拍会落到「没有一句已开始」的中间态，视口也不会自己回去——
+   看到的就是「高亮还停在最后一句，得手动点一下」。所以这里把歌词状态一起复位：
+   高亮回第一句、视口回顶、跟随打开、tick 确保在跑 */
+function restartSong(){
+  try{ au.currentTime = 0; }catch(e){}
+  if(lines.length){
+    follow = true;
+    curIdx = 0;
+    jumpTop();          /* 瞬时回顶，顺手挡住这次 scroll 不被当成用户滑动 */
+    paintCur();         /* 上高亮 + 排一次居中 */
+  }
+  startTick();
+  au.play().catch(()=>{});
+}
+
+au.addEventListener('ended', () => {
+  /* 选段循环正好收在歌尾：跳回 A 接着来，别顺手切下一首 */
+  if(abOn){ const r = abRange(); if(r){ au.currentTime = r.s; au.play().catch(()=>{}); return; } }
+  /* 没有队列可切（临时选了几首、只有一首）时，音频停了但状态还挂着 playing，
+     卡片会显示成「正在播」却没有声音；明确改成 paused */
+  if(!songs.length){ msSetState('paused'); return; }
+  if(mode === 'one'){ restartSong(); return; }
+  playNext(true);
+});
+
+$('#btnRate').onclick = () => {
+  rate = rate === 1 ? 0.75 : 1;
+  au.playbackRate = rate;
+  $('#btnRate').textContent = rate + '×';
+  $('#btnRate').classList.toggle('act', rate !== 1);
+};
+
+$('#btnLoop').onclick = () => {
+  if(!lines.length && !loopOn){ toast('还没有歌词'); return; }
+  loopOn = !loopOn;
+  $('#btnLoop').classList.toggle('act', loopOn);
+  if(loopOn){
+    abReset();                    /* 和选段互斥，两个一起开只会互相抢 */
+    loopIdx = curIdx >= 0 ? curIdx : 0;
+    seekToLine(loopIdx, false);
+    startTick();
+    toast('只循环这一句');
+  } else { loopIdx = -1; }
+};
+
+/* 选段：点开 → 点一句设 A、再点一句设 B → 立刻从 A 开播；再点这个按钮退出 */
+$('#btnAb').onclick = () => {
+  if(abOn || abPick){ abReset(); toast('已退出选段'); return; }
+  if(!lines.length){ toast('还没有歌词，没法选段'); return; }
+  if(loopOn){ loopOn = false; loopIdx = -1; $('#btnLoop').classList.remove('act'); }
+  abOn = true; abPick = true; abA = -1; abB = -1;
+  paintAb();
+  toast('点一句当开头 A');
+};
+
+$('#seek').oninput = e => {
+  scrubbing = true;
+  const p = +e.target.value / 10000;
+  e.target.style.setProperty('--p', (p*100) + '%');
+  if(au.duration) au.currentTime = p * au.duration;
+};
+$('#seek').onchange = () => { scrubbing = false; syncCur(true); };
+
+$('#back').onclick = () => {
+  au.pause();
+  /* 正在居中滚动就先掐掉，别对着已经藏起来的列表继续写 scrollTop */
+  stopCenterAnim();
+  endProgScroll();
+  $('#player').classList.add('hidden');
+  $('#list').classList.remove('hidden');
+  stopLoop();
+  /* 回来必须重画：歌单是进播放页那一刻的 DOM，不重画的话这一趟听的时长、
+     刚点的「已学会」全都不会出现在列表里，除非整体重开 App */
+  flushStats();
+  renderList();
+};
+
+$('#fab').onclick = () => {
+  follow = true;
+  endProgScroll();
+  checkFab();
+  centerCur();
+};
+
+/* 用户自己滑动 → 停止跟随。程序动画期间（animId 非 0）的 scroll 事件一律忽略，
+   不再靠时间戳猜。手指一碰就 handOffScroll 打断动画，后续滚动才算用户的。 */
+$('#lyrics').addEventListener('scroll', () => {
+  /* 自己推出来的滚动：既不关跟随，也不必每帧去量一遍位置（checkFab 动画结束再算） */
+  if(animId || progScrolling) return;
+  /* 晚到的程序滚动：位置正好是上一次自己写下去的那个值，认下，不算用户滑动 */
+  const box = $('#lyrics');
+  if(progTop >= 0 && Math.abs(box.scrollTop - progTop) < 2){ progTop = -1; checkFab(); return; }
+  progTop = -1;
+  if(follow){
+    follow = false;
+    $('#fab').classList.remove('hidden');
+  }
+  checkFab();
+}, { passive: true });
+$('#lyrics').addEventListener('scrollend', endProgScroll, { passive: true });
+/* 触摸/滚轮/拖滚动条都算接管：立刻停掉自绘动画，把视口还给手指 */
+['touchstart', 'wheel', 'mousedown'].forEach(ev =>
+  $('#lyrics').addEventListener(ev, handOffScroll, { passive: true })
+);
+
+/* ================= 整首歌时间轴平移 ================= */
+/* 逐句「打点」太费手：一句一句跟着点，手还慢半拍。而实际偏差往往整首一致
+   （片头多几秒静音、版本剪辑不同），所以改成整体平移——四个档位，点完全曲
+   立刻跟着走。偏移量存在 rec.shift（秒），由 recalcTimes 统一加到每一句上。 */
+const SH_LIMIT = 30;
+
+function shiftOf(){ return cur && cur.rec ? (+cur.rec.shift || 0) : 0; }
+
+function paintShift(){
+  const v = shiftOf();
+  $('#shVal').textContent = (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(2) + 's';
+  $('#shHint').textContent = !v ? '整首歌的时间轴统一平移'
+    : (v > 0 ? '歌词整体晚 ' + v.toFixed(2) + ' 秒' : '歌词整体早 ' + (-v).toFixed(2) + ' 秒');
+}
+
+function setShift(on){
+  shifting = on;
+  $('#shiftPanel').classList.toggle('hidden', !on);
+  $('#btnTiming').classList.toggle('act', on);
+  if(on) paintShift();
+  /* 面板一开一关，歌词区可用高度就变了：留白要按新高度重量，当前句也得重新对中，
+     否则同一次开合之后高亮就停在偏上/偏下的位置 */
+  requestAnimationFrame(() => { padH = -1; paintPad(); if(follow) centerCur(true); });
+}
+
+$('#btnTiming').onclick = () => {
+  if(!cur || !cur.rec){ toast('先打开一首歌'); return; }
+  if(!lines.length){ toast('先贴歌词'); return; }
+  setShift(!shifting);
+};
+
+async function shiftBy(d){
+  if(!cur || !cur.rec || !lines.length) return;
+  const now = shiftOf();
+  const v = Math.max(-SH_LIMIT, Math.min(SH_LIMIT, +(now + d).toFixed(2)));
+  if(v === now){ toast(d > 0 ? '已经到上限了' : '已经到下限了'); return; }
+  if(v) cur.rec.shift = v; else delete cur.rec.shift;
+  recalcTimes(); syncCur(true); paintShift();
+  await persistRec();
+  toast(!v ? '时间轴已归位' : (v > 0 ? '歌词晚 ' : '歌词早 ') + Math.abs(v).toFixed(2) + ' 秒', 1100);
+}
+
+$('#shiftPanel').querySelectorAll('button[data-d]').forEach(b => {
+  b.onclick = () => shiftBy(parseFloat(b.dataset.d));
+});
+$('#shZero').onclick = async () => {
+  if(!cur || !cur.rec || !shiftOf()){ toast('没有偏移'); return; }
+  delete cur.rec.shift;
+  recalcTimes(); syncCur(true); paintShift();
+  await persistRec();
+  toast('时间轴已归位');
+};
+$('#shDone').onclick = () => setShift(false);
+
+/* 写不进存储时不能让界面一直转圈：给一次明确提示，本次照常可用，只是下次打开会丢 */
+let storageWarned = false;
+async function persistRec(){
+  if(!cur || !cur.rec) return false;
+  const ok = await DB.set('lyr:' + cur.name, cur.rec);
+  if(ok === undefined && !storageWarned){
+    storageWarned = true;
+    toast('歌词没存进浏览器存储，下次打开会丢', 3500);
+  }
+  return ok !== undefined;
+}
+
+/* ================= 歌词录入 ================= */
+function openSheet(){
+  $('#sheet').classList.remove('hidden');
+}
+$('#btnCancel').onclick = () => $('#sheet').classList.add('hidden');
+
+$('#btnSave').onclick = async () => {
+  const raw = $('#lyrInput').value.trim();
+  if(!raw){ toast('还没贴内容'); return; }
+  $('#sheet').classList.add('hidden');
+  mask(true, '正在分词注音…');
+  try{
+    const parsed = parseLyrics(raw, prettyName(cur.name));
+    if(!parsed.entries.length){ mask(false); toast('没解析出歌词，检查一下格式'); return; }
+    const prev = cur.rec || {};
+    /* 重贴歌词：行数没变说明只是改错字，老记录里手工校过的时间继续留着（行号还对得上）；
+       行数变了行号就错位了，宁可清掉走自动时间轴 */
+    const keepMan = prev.manual && prev.entries && prev.entries.length === parsed.entries.length ? prev.manual : {};
+    cur.rec = {
+      raw: raw, entries: parsed.entries, hasTs: parsed.hasTs,
+      manual: keepMan, dict: prev.dict || '',
+      net: prev.net || '', netTl: prev.netTl || '', autoT: [],
+      /* 人工断句跟着走：重贴歌词后逐行校验，对不上的那条自己作废 */
+      seg: prev.seg || {}
+    };
+    /* 整轴偏移是跟音频走的，换一版歌词照样适用 */
+    if(prev.shift) cur.rec.shift = prev.shift;
+    /* 人工注音、本歌释义都属于这首歌，重贴歌词（改错字/换翻译）不该把它们弄丢 */
+    if(prev.read && Object.keys(prev.read).length) cur.rec.read = prev.read;
+    if(prev.gloss && Object.keys(prev.gloss).length) cur.rec.gloss = prev.gloss;
+    /* 之前取过网易云的，重新贴歌词后要再对一次时间轴，顺便补回译文 */
+    let hit = 0, filled = 0;
+    if(cur.rec.net){
+      const r = alignTimes(cur.rec.entries, parseNetLrc(cur.rec.net));
+      cur.rec.autoT = r.times;
+      hit = r.hit;
+      const tlPrev = Array.isArray(cur.rec.netTl) ? cur.rec.netTl : parseNetLrc(cur.rec.netTl || '');
+      filled = fillZh(cur.rec.entries, tlPrev, r.times);
+    }
+    await persistRec();
+    await buildLines();
+    mask(false);
+    const n = parsed.entries.length, m = parsed.entries.filter(e => e.zh).length;
+    let src;
+    if(hit) src = '（网易云时间轴对上 ' + hit + '/' + n + ' 句）';
+    else if(parsed.hasTs) src = '（用了歌词自带的时间轴）';
+    else src = '（时间轴按句平均，可用「调轴」整体对齐）';
+    toast('识别 ' + n + ' 句，' + m + ' 句有译文' + (filled ? '（补了 ' + filled + ' 句）' : '') + src, 3400);
+  }catch(e){
+    mask(false);
+    toast('出错了：' + (e.message || e));
+  }
+};
+
+$('#btnLyric').onclick = () => {
+  if(cur && cur.rec){
+    $('#lyrInput').value = cur.rec.raw || cur.rec.entries.map(e => e.jp).join('\n');
+  }
+  openSheet();
+};
+
+/* ================= 备份：导出 / 导入 ================= */
+/* 歌词、注音、释义全在本机 IndexedDB（`kashicho` 库），清站点数据、换手机就没了。
+   给一份整包 JSON：老机导出带走，新机打开导入。
+   文件夹句柄（FileSystemDirectoryHandle）没法序列化，不导——新机重新授权一次即可。 */
+const BAK_APP = 'kashicho';
+
+/* 把本机数据打成一份可序列化的包；导出用它，测试也用它 */
+async function buildBackup(){
+  const keys = (await DB.keys()).filter(k => typeof k === 'string');
+  const out = { app: BAK_APP, ver: 2, at: new Date().toISOString(), lyrics: {}, gloss: {}, pos: {}, keys: {}, prefs: {}, learned: {}, stats: {}, meta: {}, covers: {} };
+  for(const k of keys){
+    if(k.indexOf('lyr:') === 0) out.lyrics[k.slice(4)] = await DB.get(k);
+    else if(k.indexOf('pos:') === 0) out.pos[k.slice(4)] = await DB.get(k);
+    else if(k.indexOf('key:') === 0) out.keys[k.slice(4)] = await DB.get(k);
+    else if(k === 'gloss') out.gloss = (await DB.get(k)) || {};
+    /* 本歌释义躺在 lyr: 记录里，跟着整条走，不用单独处理 */
+    else if(k === 'learned') out.learned = (await DB.get(k)) || {};
+    else if(k === 'stats') out.stats = (await DB.get(k)) || {};
+    else if(k === 'meta') out.meta = (await DB.get(k)) || {};
+    else if(k === 'allTr' || k === 'mode') out.prefs[k] = await DB.get(k);
+    else if(k.indexOf('cover:') === 0){
+      /* 封面跟着备份走，否则换手机 / 恢复之后自己选的图全丢。
+         JSON 装不下 Blob，所以转 dataURL。为了不让包炸开，blob 一律先压到 512
+         （`me:1` 是相册选的，本来就已经 512，不用再压一遍；从音频里抠的可能 500KB+） */
+      const r = await DB.get(k);
+      if(!r) continue;
+      if(r.u){ out.covers[k.slice(6)] = { u: String(r.u) }; continue; }
+      if(!(r.b instanceof Blob)) continue;
+      let blob = r.b;
+      if(!r.me){
+        const small = await coverFromImage(r.b).catch(()=>null);
+        if(small) blob = small;
+      }
+      if(blob.size > 700 * 1024) continue;          /* 压不动又太大：宁可不带，也别把备份撑爆 */
+      const d = await blobToDataURL(blob).catch(()=>'');
+      if(d) out.covers[k.slice(6)] = { b: d, t: blob.type || 'image/jpeg' };
+    }
+  }
+  return out;
+}
+
+async function exportAll(){
+  try{
+    mask(true, '正在打包…');
+    const out = await buildBackup();
+    const nL = Object.keys(out.lyrics).length, nG = Object.keys(out.gloss).length;
+    const nC = Object.keys(out.covers).length;
+    if(!nL && !nG){ mask(false); toast('还没有能导出的内容：先贴一首歌词、或标几个词'); return; }
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    /* 中文歌名进不了文件名也别管：固定用日期命名，反正整包一起走 */
+    a.download = 'kashicho-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    mask(false);
+    toast('已导出 ' + nL + ' 首歌词、' + nG + ' 条释义' + (nC ? '、' + nC + ' 张封面' : '') + '，存到手机的下载目录', 4200);
+  }catch(e){
+    mask(false);
+    toast('导出失败：' + (e.message || e));
+  }
+}
+
+let impData = null;
+
+async function loadBackup(file){
+  impData = null;
+  let txt;
+  try{ txt = await file.text(); }
+  catch(e){ toast('读不了这个文件'); return; }
+  let j;
+  try{ j = JSON.parse(txt); }
+  catch(e){ toast('不是 JSON，或者文件坏了'); return; }
+  if(!j || j.app !== BAK_APP || !j.lyrics || typeof j.lyrics !== 'object'){
+    toast('不是肥嘟嘟音乐的备份文件'); return;
+  }
+  const names = Object.keys(j.lyrics);
+  if(!names.length && !Object.keys(j.gloss || {}).length){ toast('这份备份是空的'); return; }
+  /* 同名检测：本机已经有歌词的歌，导入前先让用户决定覆盖还是留着 */
+  const same = [];
+  for(const n of names){ if(await DB.get('lyr:' + n)) same.push(n); }
+  impData = j;
+  const at = String(j.at || '').replace('T', ' ').slice(0, 16);
+  const nC = Object.keys(j.covers || {}).length;
+  $('#impHint').textContent =
+    '备份时间 ' + (at || '未知') + '\n' +
+    '共 ' + names.length + ' 首歌词、' + Object.keys(j.gloss || {}).length + ' 条释义' + (nC ? '、' + nC + ' 张封面' : '') + '。\n' +
+    (same.length
+      ? '其中 ' + same.length + ' 首本机已有歌词：选「覆盖同名」用备份里的替换，选「跳过同名」保留本机的。'
+      : '本机没有同名的歌，会全部新增。');
+  $('#impSkip').classList.toggle('hidden', !same.length);
+  $('#impOver').textContent = same.length ? '覆盖同名' : '导入';
+  $('#impSheet').classList.remove('hidden');
+}
+
+async function doImport(overwrite){
+  const j = impData;
+  if(!j) return;
+  $('#impSheet').classList.add('hidden');
+  mask(true, '正在导入…');
+  try{
+    let wrote = 0, skipped = 0, ncov = 0;
+    const cov = j.covers || {};
+    for(const n of Object.keys(j.lyrics)){
+      if(!overwrite && await DB.get('lyr:' + n)){ skipped++; continue; }
+      await DB.set('lyr:' + n, j.lyrics[n]);
+      wrote++;
+      /* 封面跟着这首歌一起落：歌词跳过了（保留本机那份），封面也不动它 */
+      if(cov[n] && await restoreCover(n, cov[n])) ncov++;
+    }
+    /* 释义只补本机没有的词：手写过的释义比备份里的更 trusted，别反过来盖掉 */
+    const g = j.gloss || {};
+    const gk = Object.keys(g);
+    if(gk.length){
+      const mine = (await DB.get('gloss')) || {};
+      let added = 0;
+      for(const k of gk){ if(!mine[k]){ mine[k] = g[k]; added++; } }
+      if(added){ await DB.set('gloss', mine); GLOSS = mine; }
+    }
+    /* 已学会：本机没标过的才补；累计时长取两边大的，避免重复导入把时长翻倍 */
+    const L = j.learned || {};
+    let nl = 0;
+    for(const k of Object.keys(L)){ if(!LEARNED[k]){ LEARNED[k] = L[k]; nl++; } }
+    if(nl) await DB.set('learned', LEARNED).catch(()=>{});
+    const S = j.stats || {};
+    let ns = 0;
+    for(const k of Object.keys(S)){
+      const v = +S[k] || 0;
+      if(v > (STATS[k] || 0)){ STATS[k] = v; ns++; }
+    }
+    if(ns) await DB.set('stats', STATS).catch(()=>{});
+    /* 歌名：本机没改过的才补，自己起过的名字比备份里的更 trusted */
+    const M = j.meta || {};
+    let nm = 0;
+    for(const k of Object.keys(M)){ if(!NAMES[k]){ NAMES[k] = M[k]; nm++; } }
+    if(nm) await DB.set('meta', NAMES).catch(()=>{});
+    /* 调：本机没记过的才补。0 不写，省得给每首塞一条空记录 */
+    const KS = j.keys || {};
+    for(const k of Object.keys(KS)){
+      const v = +KS[k] || 0;
+      if(!v) continue;
+      if(!(await DB.get('key:' + k).catch(() => 0))) await DB.set('key:' + k, v).catch(()=>{});
+    }
+    mask(false);
+    if(songs.length) renderList();
+    if(cur) paintName();
+    if(cur && cov[cur.name]) loadCover(cur.name, null, null);   /* 正在听的那首，封面就地刷新 */
+    const parts = ['导入 ' + wrote + ' 首'];
+    if(ncov) parts.push(ncov + ' 张封面');
+    if(skipped) parts.push('跳过 ' + skipped + ' 首同名');
+    toast(parts.join('，') + '。打开歌曲就能看到', 4200);
+    /* 正在听的那首如果也在备份里，直接换掉内存里那份，不用退出去重进 */
+    if(cur && j.lyrics[cur.name]){
+      cur.rec = (await DB.get('lyr:' + cur.name)) || cur.rec;
+      if(cur.rec) await buildLines();
+    }
+  }catch(e){
+    mask(false);
+    toast('导入出错：' + (e.message || e));
+  }
+}
+
+$('#btnExport').onclick = exportAll;
+$('#btnImport').onclick = () => $('#impPick').click();
+$('#impPick').onchange = ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';   /* 清掉选择，同一个文件连选两次也能再触发 */
+  if(f) loadBackup(f);
+};
+$('#impCancel').onclick = () => { impData = null; $('#impSheet').classList.add('hidden'); };
+$('#impSkip').onclick = () => doImport(false);
+$('#impOver').onclick = () => doImport(true);
+
+/* 读音例外面板已撤：双击歌词逐个词标读音更直接，两个入口做同一件事，
+   就把这条老的批量文本路去掉了。老歌词里存着的 rec.dict 仍然照常生效（applyDict 没动） */
+
+/* ================= 取网易云时间轴 ================= */
+$('#btnNet').onclick = () => {
+  if(!cur){ return; }
+  $('#ntStatus').textContent = '';
+  $('#ntSheet').classList.remove('hidden');
+};
+$('#ntCancel').onclick = () => $('#ntSheet').classList.add('hidden');
+
+/* ---------- 歌词来源 ----------
+   网易云官方接口（/api/song/media 只有原文、/api/song/lyric 才带译文）既不返 CORS 头、
+   也不认 callback，纯静态页读不到译文——这条路走不通，公共中转也不稳。
+   改走一个公开的网易云镜像 API：直接返 {lyric, tlyric}，带 Access-Control-Allow-Origin:*，
+   国内可直连，不用部署任何东西。镜像不通时退回官方 JSONP，那条只有时间轴。 */
+const MIRROR_API = 'https://music-api.gdstudio.xyz/api.php';
+
+async function fetchJson(url, ms){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try{
+    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+  finally{ clearTimeout(timer); }
+}
+
+/* 一次拿齐时间轴 + 译文。why: mirror 镜像 / official 官方只给轴 / fail
+   镜像偶发抽风，重试一次；两次都不行才退回官方 JSONP */
+async function fetchNetAll(id){
+  const key = encodeURIComponent(id);
+  const url = MIRROR_API + '?types=lyric&source=netease&id=' + key;
+  for(let i = 0; i < 2; i++){
+    const m = await fetchJson(url, 9000);
+    if(m && (m.lyric || m.tlyric)){
+      const lrc = parseNetLrc(m.lyric || '');
+      if(lrc.length) return { lrc: lrc, tl: parseNetLrc(m.tlyric || ''), raw: m.lyric || '', why: 'mirror' };
+    }
+    if(i === 0) await new Promise(r => setTimeout(r, 700));
+  }
+  const d = await jsonp('https://music.163.com/api/song/media?id=' + key).catch(() => null);
+  const raw = (d && d.lyric) || '';
+  const lrc = parseNetLrc(raw);
+  return { lrc: lrc, tl: [], raw: raw, why: lrc.length ? 'official' : 'fail' };
+}
+
+/* 译文和原文时间戳一致，按时间取最近的一条，超过 0.6 秒就当没有 */
+function tlAt(tl, t){
+  if(!tl.length) return '';
+  let best = '', bd = Infinity;
+  for(const x of tl){
+    const d = Math.abs(x.t - t);
+    if(d < bd){ bd = d; best = x.txt; }
+  }
+  return bd <= 0.6 ? best : '';
+}
+
+/* 已经手写的译文不动，只补空的 */
+function fillZh(entries, tl, times){
+  if(!tl || !tl.length) return 0;
+  let n = 0;
+  entries.forEach((e, i) => {
+    if(e.zh) return;
+    const t = times ? times[i] : e.t;
+    if(t == null) return;
+    const s = tlAt(tl, t);
+    if(s){ e.zh = s; n++; }
+  });
+  return n;
+}
+
+/* 拿到后并进当前这首歌：已有歌词就按文本对齐时间轴并补译文，没有就直接用接口的原文。
+   时间轴和译文是同一次请求拿回来的，一次到位，不用分两趟。 */
+async function applyNet(id){
+  const got = await fetchNetAll(id);
+  if(!got.lrc.length) return { ok: false, msg: '这首在网易云没有带时间轴的歌词' };
+  const tl = got.tl || [];
+  const noTl = tl.length ? ''
+    : (got.why === 'mirror' ? '（这首在网易云没有译文）' : '（只取到时间轴，译文取不到）');
+
+  if(cur.rec && cur.rec.entries && cur.rec.entries.length){
+    const r = alignTimes(cur.rec.entries, got.lrc);
+    const n = cur.rec.entries.length;
+    /* 一行都没对上，多半不是同一版歌词，宁可不动也别把时间轴搞乱 */
+    if(!r.hit) return { ok: false, msg: '时间轴和这份歌词一行都没对上，可能取的不是同一版' };
+    cur.rec.net = got.raw;
+    cur.rec.netTl = tl;
+    cur.rec.autoT = r.times;
+    cur.rec.manual = cur.rec.manual || {};
+    const filled = fillZh(cur.rec.entries, tl, r.times);
+    let msg = '时间轴对上 ' + r.hit + '/' + n + ' 句';
+    if(filled) msg += '，补了 ' + filled + ' 句译文';
+    else msg += noTl;
+    if(r.hit < n * 0.5) msg += '（对上的少，可能不是同一版歌词）';
+    await persistRec();
+    await buildLines();
+    return { ok: true, msg: msg };
+  }
+
+  const entries = got.lrc.map(l => ({ t: l.t, jp: l.txt, zh: '' }));
+  const m = fillZh(entries, tl);
+  const prev0 = cur.rec || {};
+  cur.rec = {
+    entries: entries,
+    hasTs: true, manual: {}, dict: prev0.dict || '', net: got.raw, netTl: tl, autoT: []
+  };
+  /* 重新取轴只是换了时间来源，音频没变，用户调过的整体偏移继续有效 */
+  if(prev0.shift) cur.rec.shift = prev0.shift;
+  if(prev0.read && Object.keys(prev0.read).length) cur.rec.read = prev0.read;
+  if(prev0.gloss && Object.keys(prev0.gloss).length) cur.rec.gloss = prev0.gloss;
+  await persistRec();
+  await buildLines();
+  return { ok: true, msg: '取到 ' + got.lrc.length + ' 句时间轴' + (m ? '、' + m + ' 句译文' : noTl) };
+}
+
+$('#ntGo').onclick = async () => {
+  const id = netIdFrom($('#ntInput').value);
+  if(!id){
+    $('#ntStatus').textContent = $('#ntInput').value.indexOf('163cn.tv') >= 0
+      ? '这是短链，页面读不到里面的歌曲 ID。请在网易云里打开这首歌 → 右上角分享 → 选「复制链接」里的长链接，或者用 Chrome 打开网页版从地址栏复制。'
+      : '没找到歌曲 ID。链接里要有 id= 后面那串数字，也可以直接填数字。';
+    return;
+  }
+  $('#ntStatus').textContent = '正在取…';
+  $('#ntGo').disabled = true;
+  try{
+    const r = await applyNet(id);
+    if(!r.ok){ $('#ntStatus').textContent = r.msg + '，可以退回用「打点」。'; return; }
+    $('#ntSheet').classList.add('hidden');
+    toast(r.msg, 3600);
+  }catch(e){
+    $('#ntStatus').textContent = '取不到：' + (e.message || e);
+  }finally{
+    $('#ntGo').disabled = false;
+  }
+};
+
+/* ================= 封面 ================= */
+/* 两条来源：
+   1) 文件自带（离线、准确、每首自动）——ncm 解密的时候 ncmDecode 已经把图切出来了（r.cover），
+      mp3 读 ID3v2 的 APIC 帧，flac 读 PICTURE 元数据块，m4a/aac 找 covr。
+   2) 兜底：贴网易云链接。注意镜像的 types=pic **不能直接喂歌曲 id**——它不查库，
+      直接把 id 当图片 id 拼成地址返回（实测 .../1822869564.jpg 拉下来 404）。
+      所以先按歌名搜一遍、用 id 对上那条，再拿它的 pic_id 换真地址。 */
+let COV = { name: '', url: '' };   /* 当前显示着的这张；切歌时回收 blob 地址 */
+let covEdit = '';                  /* 面板在编辑哪首：面板开着的时候 cur 可能已经切走了 */
+
+/* 图片头认格式：ncm 切出来的图没有 mime 信息，得自己看 */
+function imgMime(b){
+  if(!b || b.length < 12) return '';
+  if(b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if(b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if(b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+  if(b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'image/webp';
+  return '';
+}
+
+/* ID3v2 的 APIC（只认 2.3 / 2.4；2.2 的 PIC 太老，不值得为它多写一套） */
+function id3Cover(b){
+  if(b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33 || b[3] < 3) return null;
+  const ver = b[3];
+  const size = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) | ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+  const end = Math.min(b.length, 10 + size);
+  let p = 10;
+  while(p + 10 <= end){
+    const id = String.fromCharCode(b[p], b[p+1], b[p+2], b[p+3]);
+    if(!/^[A-Z0-9]{4}$/.test(id)) break;
+    const sz = ver === 4
+      ? (((b[p+4] & 0x7f) << 21) | ((b[p+5] & 0x7f) << 14) | ((b[p+6] & 0x7f) << 7) | (b[p+7] & 0x7f))
+      : (((b[p+4] << 24) | (b[p+5] << 16) | (b[p+6] << 8) | b[p+7]) >>> 0);
+    if(!sz || p + 10 + sz > end) break;
+    if(id === 'APIC'){
+      let q = p + 10;
+      const enc = b[q++];
+      while(q < end && b[q]) q++;          /* mime，latin1、以 0 结尾 */
+      q += 2;                              /* 跳过那个 0、再跳过「图片类型」1 字节 */
+      if(enc === 1 || enc === 2){          /* 描述是 UTF-16，两个 0 结尾 */
+        while(q + 1 < end && (b[q] || b[q+1])) q += 2;
+        q += 2;
+      } else {
+        while(q < end && b[q]) q++;
+        q++;
+      }
+      const img = b.subarray(q, p + 10 + sz);
+      return imgMime(img) ? img.slice() : null;
+    }
+    p += 10 + sz;
+  }
+  return null;
+}
+
+/* FLAC：PICTURE 块（type 6），前面是 4 个长度的字段，图在最后 */
+function flacCover(b){
+  if(b[0] !== 0x66 || b[1] !== 0x4c || b[2] !== 0x61 || b[3] !== 0x43) return null;
+  let p = 4;
+  while(p + 4 <= b.length){
+    const h = b[p], type = h & 0x7f, last = !!(h & 0x80);
+    const len = (b[p+1] << 16) | (b[p+2] << 8) | b[p+3];
+    if(type === 6 && p + 4 + len <= b.length) return flacPic(b, p + 4);
+    p += 4 + len;
+    if(last) break;
+  }
+  return null;
+}
+function flacPic(b, p){
+  /* 注意别写 `p += rd()`：复合赋值会先把 p 的旧值读出来再算右值，
+     结果少算 rd 自己走的 4 字节，整段错位。分开写 */
+  const rd = () => { const v = ((b[p] << 24) | (b[p+1] << 16) | (b[p+2] << 8) | b[p+3]) >>> 0; p += 4; return v; };
+  rd();                                  /* 图片类型 */
+  const mimeLen = rd(); p += mimeLen;    /* 跳过 mime */
+  const descLen = rd(); p += descLen;    /* 跳过描述 */
+  rd(); rd(); rd(); rd();                /* 宽 高 色深 索引色数 */
+  const n = rd();
+  if(!n || p + n > b.length) return null;
+  const img = b.subarray(p, p + n);
+  return imgMime(img) ? img.slice() : null;
+}
+
+/* M4A/AAC：covr → data。不写完整的 atom 遍历（moov 可能在文件尾），
+   直接扫 'covr' 这 4 个字节，命中后紧跟的第一个 data 就是要的图 */
+function mp4Cover(b){
+  for(let i = 0; i + 16 < b.length; i++){
+    if(b[i] !== 0x63 || b[i+1] !== 0x6f || b[i+2] !== 0x76 || b[i+3] !== 0x72) continue;
+    for(let j = i + 4; j + 16 < Math.min(b.length, i + 72); j++){
+      if(b[j] !== 0x64 || b[j+1] !== 0x61 || b[j+2] !== 0x74 || b[j+3] !== 0x61) continue;
+      const sz = (((b[j-4] << 24) | (b[j-3] << 16) | (b[j-2] << 8) | b[j-1]) >>> 0);
+      if(sz < 16) continue;
+      const img = b.subarray(j + 12, Math.min(b.length, j - 4 + sz));
+      return imgMime(img) ? img.slice() : null;
+    }
+  }
+  return null;
+}
+
+/* mp3 的标签里可能塞了几百 KB 的图，所以先读 10 字节拿到总长再精确读那一段，
+   不要无脑把整首歌读进内存 */
+async function coverFromFile(file){
+  if(!file) return null;
+  try{
+    const h = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if(h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33){
+      const size = ((h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f);
+      const b = new Uint8Array(await file.slice(0, Math.min(file.size, 10 + size)).arrayBuffer());
+      const img = id3Cover(b);
+      if(img) return new Blob([img], { type: imgMime(img) });
+    }
+    const head = new Uint8Array(await file.slice(0, Math.min(file.size, 1 << 20)).arrayBuffer());
+    let img = flacCover(head) || mp4Cover(head);
+    if(!img && file.size > (1 << 19)){
+      const tail = new Uint8Array(await file.slice(Math.max(0, file.size - (1 << 20))).arrayBuffer());
+      img = mp4Cover(tail);
+    }
+    return img ? new Blob([img], { type: imgMime(img) }) : null;
+  }catch(e){ return null; }
+}
+
+/* 相册里的图当封面：居中裁正方形 → 512×512 JPEG。
+   存 512 是因为以后只用得上两个尺寸：控制行 42px、面板大图 300px；
+   原图动辄 3–5MB，直接塞 IndexedDB 既慢又占配额，裁完一般 40–90KB。 */
+const COVER_SIDE = 512;
+async function coverFromImage(file){
+  const S = COVER_SIDE;
+  let bmp = null;
+  /* 手机照片常带 EXIF 方向，不按它解就会横着。两个写法都试，
+     哪个不成再退回 <img>（<img> 自己会按 EXIF 摆正） */
+  try{ bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }catch(e){}
+  if(!bmp){ try{ bmp = await createImageBitmap(file); }catch(e){} }
+  if(!bmp){
+    /* 老浏览器 / 少数格式没有 createImageBitmap，退回 <img> 解码 */
+    const url = URL.createObjectURL(file);
+    try{
+      bmp = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error('decode'));
+        im.src = url;
+      });
+    }finally{
+      setTimeout(() => { try{ URL.revokeObjectURL(url); }catch(e){} }, 5000);
+    }
+  }
+  const w = bmp.width || bmp.naturalWidth || 0;
+  const h = bmp.height || bmp.naturalHeight || 0;
+  if(!w || !h) return null;
+  const side = Math.min(w, h);
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  if('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+  /* 取中间那一块：正方形居中裁，人像图不会把脸切掉半边 */
+  g.drawImage(bmp, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
+  try{ if(bmp.close) bmp.close(); }catch(e){}
+  return await new Promise(r => c.toBlob(b => r(b), 'image/jpeg', 0.86));
+}
+
+/* 备份是 JSON，装不下 Blob，封面在包里一律走 dataURL。
+   反过来导入时再拼回 Blob 存库，和相册选的图完全一样用 */
+function blobToDataURL(blob){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result || ''));
+    fr.onerror = () => rej(fr.error || new Error('read'));
+    fr.readAsDataURL(blob);
+  });
+}
+function dataURLToBlob(d){
+  try{
+    const s = String(d || '');
+    const i = s.indexOf(',');
+    if(i < 0) return null;
+    const head = s.slice(0, i);
+    if(!/;base64/i.test(head)) return null;
+    const bin = atob(s.slice(i + 1));
+    const u8 = new Uint8Array(bin.length);
+    for(let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    const m = /^data:([^;,]+)/i.exec(head);
+    return new Blob([u8], { type: (m && m[1]) || 'image/jpeg' });
+  }catch(e){ return null; }
+}
+
+/* 从备份里恢复一张封面：dataURL 拼回 Blob 存库，标 me:1（下次导出原样带走） */
+async function restoreCover(name, cv){
+  try{
+    if(cv && cv.u){ await DB.set('cover:' + name, { u: String(cv.u), me: 1 }); return true; }
+    if(cv && cv.b){
+      const b = dataURLToBlob(cv.b);
+      if(b && b.size){ await DB.set('cover:' + name, { b, me: 1 }); return true; }
+    }
+  }catch(e){}
+  return false;
+}
+
+/* 封面面板里的大图：和底部那颗同一张，只是放大给你看清楚 */
+function paintBigCover(url){
+  const img = $('#cvBigImg'), ph = $('#cvBigPh');
+  if(!img) return;
+  img.onerror = () => { img.classList.add('hidden'); img.removeAttribute('src'); if(ph) ph.classList.remove('hidden'); };
+  if(url){
+    img.src = url;
+    img.classList.remove('hidden');
+    if(ph) ph.classList.add('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    if(ph) ph.classList.remove('hidden');
+  }
+}
+
+function paintCover(url, name){
+  if(COV.url && COV.url !== url && COV.url.indexOf('blob:') === 0){
+    try{ URL.revokeObjectURL(COV.url); }catch(e){}
+  }
+  COV = { name: name || '', url: url || '' };
+  const img = $('#pCoverImg'), ph = $('#pCoverPh');
+  if(!img) return;
+  /* 链接失效（离线 / 图被删）就退回音符占位，别留一个破图标 */
+  img.onerror = () => { img.classList.add('hidden'); img.removeAttribute('src'); if(ph) ph.classList.remove('hidden'); };
+  if(url){
+    img.src = url;
+    img.classList.remove('hidden');
+    if(ph) ph.classList.add('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    if(ph) ph.classList.remove('hidden');
+  }
+  /* 面板正开着（比如刚换完封面）就跟着一起换，不用关掉重开 */
+  const cs = $('#coverSheet');
+  if(cs && !cs.classList.contains('hidden')) paintBigCover(url);
+}
+
+/* ncmCover：ncm 解密时顺手切出来的图；file：普通音频文件，用来现抠。
+   顺序很重要：先问库（用户可能自己换过封面），库里没有才用文件自带的。
+   以前 ncm 是直接写库的，等于每次打开都把用户选的封面冲掉。 */
+async function loadCover(name, ncmCover, file){
+  const rec = await DB.get('cover:' + name).catch(()=>null);
+  if(!cur || cur.name !== name) return;          /* 读库期间已经切歌 */
+  if(rec && rec.b instanceof Blob){ paintCover(URL.createObjectURL(rec.b), name); return; }
+  if(rec && rec.u){ paintCover(rec.u, name); return; }
+  if(ncmCover && ncmCover.length){
+    const blob = new Blob([ncmCover], { type: imgMime(ncmCover) || 'image/jpeg' });
+    paintCover(URL.createObjectURL(blob), name);
+    DB.set('cover:' + name, { b: blob }).catch(()=>{});
+    return;
+  }
+  const blob = await coverFromFile(file);
+  if(!cur || cur.name !== name) return;
+  if(blob){
+    paintCover(URL.createObjectURL(blob), name);
+    DB.set('cover:' + name, { b: blob }).catch(()=>{});
+  } else paintCover('', name);
+}
+
+/* 兜底路线：贴链接 → 歌 id → 按名字搜 → 按 id 对齐 → pic_id → 图地址 */
+async function netCoverUrl(id, name){
+  const n = nameOf(name || '');
+  const kw = (n.title || '') + (n.artist ? ' ' + n.artist : '');
+  if(!kw) return '';
+  const list = await fetchJson(MIRROR_API + '?types=search&source=netease&name=' + encodeURIComponent(kw) + '&count=10', 9000);
+  if(!Array.isArray(list) || !list.length) return '';
+  let hit = null;
+  for(const x of list){ if(String(x.id) === String(id)){ hit = x; break; } }
+  if(!hit){
+    /* 搜不到同 id：退一步只在「名字完全一样」的结果里找，且必须唯一，不猜 */
+    const nt = norm(n.title || '');
+    const cand = list.filter(x => norm(String(x.name || '').replace(/\(from[^)]*\)/gi, '').replace(/（[^）]*）/g, '')) === nt);
+    if(cand.length === 1) hit = cand[0];
+  }
+  if(!hit || !hit.pic_id) return '';
+  const p = await fetchJson(MIRROR_API + '?types=pic&source=netease&id=' + hit.pic_id + '&size=400', 9000);
+  return (p && p.url) || '';
+}
+
+function openCover(){
+  if(!cur){ toast('先打开一首歌'); return; }
+  covEdit = cur.name;
+  $('#cvInput').value = '';
+  $('#cvStatus').textContent = '';
+  $('#cvPick').disabled = false;
+  /* 打开时先照一张当前封面的大图；没封面就显示占位文字 */
+  paintBigCover((COV && COV.name === cur.name) ? COV.url : '');
+  $('#coverSheet').classList.remove('hidden');
+}
+$('#pCover').onclick = openCover;
+$('#cvPick').onclick = () => $('#cvFile').click();
+$('#cvFile').onchange = async () => {
+  const inp = $('#cvFile');
+  const f = inp.files && inp.files[0];
+  inp.value = '';                     /* 清掉，同一张图连选两次也要能再次触发 */
+  if(!f) return;
+  const name = covEdit || (cur && cur.name);
+  if(!name){ toast('先打开一首歌'); return; }
+  if(f.type && !/^image\//.test(f.type)){
+    $('#cvStatus').textContent = '这不是图片文件。';
+    return;
+  }
+  $('#cvStatus').textContent = '正在裁图…';
+  $('#cvPick').disabled = true;
+  try{
+    const blob = await coverFromImage(f);
+    if(!blob) throw new Error('no blob');
+    /* me:1 = 用户自己选的（备份要带上）；从音频里抠出来的不标，导出时再压一遍 */
+    await DB.set('cover:' + name, { b: blob, me: 1 }).catch(()=>{});
+    const url = URL.createObjectURL(blob);
+    if(cur && cur.name === name) paintCover(url, name);   /* 面板开着会顺带刷大图 */
+    else paintBigCover(url);
+    /* 不关面板：就地看大图确认，对了再点「取消」 */
+    $('#cvStatus').textContent = '已换成这张图（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB），点「取消」关掉。';
+  }catch(e){
+    $('#cvStatus').textContent = '这张图读不出来（HEIC 这类浏览器不认的格式不行），换一张，或者先截个图再选。';
+  }finally{
+    $('#cvPick').disabled = false;
+  }
+};
+$('#cvCancel').onclick = () => $('#coverSheet').classList.add('hidden');
+$('#coverSheet').onclick = e => { if(e.target.id === 'coverSheet') $('#coverSheet').classList.add('hidden'); };
+$('#cvInput').addEventListener('keydown', ev => {
+  if(ev.key === 'Enter'){ ev.preventDefault(); $('#cvGo').click(); }
+});
+$('#cvDrop').onclick = async () => {
+  const name = covEdit || (cur && cur.name);
+  if(!name) return;
+  await DB.del('cover:' + name).catch(()=>{});
+  if(cur && cur.name === name) paintCover('', name);
+  /* 不关面板：大图就地变回占位，看清楚了再点「取消」。
+     这里删的只是「存在库里那张」，文件自带的封面重开这首歌时会再读一次 */
+  $('#cvStatus').textContent = '已清掉。点「取消」关掉；这首歌重开时会重新读文件里自带的封面。';
+};
+$('#cvGo').onclick = async () => {
+  const id = netIdFrom($('#cvInput').value);
+  if(!id){
+    $('#cvStatus').textContent = $('#cvInput').value.indexOf('163cn.tv') >= 0
+      ? '这是短链，读不到里面的歌曲 ID。请在网易云里打开这首歌 → 分享 → 复制长链接。'
+      : '没找到歌曲 ID。链接里要有 id= 后面那串数字，也可以直接填数字。';
+    return;
+  }
+  const name = covEdit || (cur && cur.name);
+  $('#cvStatus').textContent = '正在取…';
+  $('#cvGo').disabled = true;
+  try{
+    const url = await netCoverUrl(id, name);
+    if(!url){
+      $('#cvStatus').textContent = '没取到。要么镜像这会儿抽风（等会儿再点一次），要么按歌名没搜到这首，换个链接试试。';
+      return;
+    }
+    await DB.set('cover:' + name, { u: url, me: 1 }).catch(()=>{});
+    if(cur && cur.name === name) paintCover(url, name);
+    else paintBigCover(url);
+    /* 不关面板：换完就地看大图确认，确认对了再点「取消」 */
+    $('#cvStatus').textContent = '已换好，点「取消」关掉。';
+  }finally{
+    $('#cvGo').disabled = false;
+  }
+};
+
+/* ================= 媒体会话（锁屏 / 通知栏 / 蓝牙耳机按键） ================= */
+/* 安卓上的媒体卡片由 Chrome 自己生成，依据两件事：audio 真的在出声、mediaSession 上有东西。
+   旧版只塞了 title/artist，并且只在 loadedmetadata 里塞一次，没有 artwork、没有上一首
+   下一首、没有进度、没有 playbackState —— 结果就是锁屏上要么什么都没有，要么只剩个空壳。
+   下面这些是让卡片长齐的必要条件，缺一条在某些 ROM 上就不显示。 */
+const MS = ('mediaSession' in navigator) ? navigator.mediaSession : null;
+let msPosAt = 0;
+
+function msArtwork(){
+  try{
+    const base = new URL('.', location.href).href;
+    return [
+      { src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' }
+    ];
+  }catch(e){ return []; }
+}
+
+function msSetMetadata(name){
+  if(!MS || !window.MediaMetadata) return;
+  const n = nameOf(name || (cur && cur.name) || '');
+  try{
+    MS.metadata = new MediaMetadata({
+      title: n.title || '肥嘟嘟音乐',
+      artist: n.artist || '肥嘟嘟音乐',
+      album: n.from || '肥嘟嘟音乐',
+      artwork: msArtwork()
+    });
+  }catch(e){}
+}
+
+function msSetState(st){
+  if(!MS) return;
+  try{ MS.playbackState = st; }catch(e){}
+}
+
+/* 通知栏/锁屏上的进度条与拖动。安卓每秒同步一次足够，太频繁反而掉帧 */
+function msSetPos(force){
+  if(!MS || !MS.setPositionState) return;
+  if(!isFinite(au.duration) || au.duration <= 0) return;
+  const now = Date.now();
+  if(!force && now - msPosAt < 1000) return;
+  msPosAt = now;
+  try{
+    MS.setPositionState({
+      duration: au.duration,
+      playbackRate: au.playbackRate || 1,
+      position: Math.max(0, Math.min(au.currentTime, au.duration))
+    });
+  }catch(e){}
+}
+
+function msBind(){
+  if(!MS) return;
+  const set = (act, fn) => { try{ MS.setActionHandler(act, fn); }catch(e){} };
+  set('play', () => au.play().catch(()=>{}));
+  set('pause', () => au.pause());
+  set('stop', () => au.pause());
+  /* 锁屏上的上一首/下一首：以前没注册，按钮压根不会出现 */
+  set('previoustrack', () => { if(songs.length) playPrev(); });
+  set('nexttrack', () => { if(songs.length) playNext(false); });
+  set('seekbackward', d => { au.currentTime = Math.max(0, au.currentTime - (d.seekOffset || 10)); msSetPos(true); });
+  set('seekforward', d => { const m = isFinite(au.duration) ? au.duration : au.currentTime; au.currentTime = Math.min(m, au.currentTime + (d.seekOffset || 10)); msSetPos(true); });
+  set('seekto', d => { if(d && d.seekTime != null){ au.currentTime = d.seekTime; msSetPos(true); } });
+}
+
+/* ================= 位置记录 ================= */
+/* 暂停、切后台、切歌、关闭页面时记下当前秒数。
+   只有「关掉页面再打开、自动恢复上次那首」会读它（openSong 的 auto 分支），
+   其他入口都不接位置。 */
+function savePos(){
+  if(!cur || !isFinite(au.currentTime)) return;
+  const k = 'pos:' + cur.name;
+  /* 停在开头就当作「没有位置」，否则下次会从一个早就不再的位置继续 */
+  if(au.currentTime < 3){ DB.del(k).catch(()=>{}); return; }
+  DB.set(k, au.currentTime).catch(()=>{});
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) savePos(); });
+window.addEventListener('pagehide', savePos);
+
+/* ================= 已学会 / 累计收听时长 ================= */
+/* 两条都用「一条汇总记录」存，不按歌各开一条：
+   learned = { 歌名: 标记时间戳 }、stats = { 歌名: 累计秒数 }。
+   列表页读一次就够，不必每首歌查一次库 */
+let LEARNED = {}, STATS = {};
+async function loadMeta(){
+  const l = await DB.get('learned').catch(()=>null);
+  const s = await DB.get('stats').catch(()=>null);
+  const m = await DB.get('meta').catch(()=>null);
+  LEARNED = (l && typeof l === 'object') ? l : {};
+  STATS  = (s && typeof s === 'object') ? s : {};
+  NAMES  = (m && typeof m === 'object') ? m : {};
+}
+function isLearned(name){ return !!(name && LEARNED[name]); }
+async function toggleLearned(name){
+  if(!name) return false;
+  if(LEARNED[name]) delete LEARNED[name]; else LEARNED[name] = Date.now();
+  await DB.set('learned', LEARNED).catch(()=>{});
+  return !!LEARNED[name];
+}
+/* 播放页那个徽章：没标记时是「学习中」，标记后才是「已学会」。
+   两个状态都常驻，只换文字和颜色；都是三字，宽度一致，切换时左端不抖 */
+function paintLearned(){
+  const b = $('#pLearned');
+  if(!b) return;
+  const on = !!(cur && isLearned(cur.name));
+  b.textContent = on ? '已学会' : '学习中';
+  b.classList.toggle('on', on);
+}
+
+/* 时长文案：不到 1 小时只写分钟，过了才带 h；不足 1 分钟写秒，
+   否则刚听一会儿一直是「总0m」，看着像压根没统计 */
+function statText(sec){
+  sec = Math.floor(sec || 0);
+  if(!(sec > 0)) return '';
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if(!h && !m) return '总' + sec + 's';
+  return h ? ('总' + h + 'h' + m + 'm') : ('总' + m + 'm');
+}
+let lastStatTxt = '';
+function paintStat(){
+  const t = cur ? statText(STATS[cur.name]) : '';
+  if(t === lastStatTxt) return;
+  lastStatTxt = t;
+  const b = $('#pStat');
+  if(b) b.textContent = t;
+}
+
+/* 累计时长按「墙钟差值」算，不用 currentTime 的差值——拖进度条不会虚增，
+   后台 rAF 停了也不影响（timeupdate 照常触发）。
+   单次差值 ≥4 秒的一律丢掉：那是卡顿恢复、切后台、seek 之后的第一拍 */
+let statLast = 0, statDirty = 0;
+function statTick(){
+  if(!cur || au.paused){ statLast = 0; return; }
+  const now = Date.now();
+  if(statLast){
+    const dt = (now - statLast) / 1000;
+    if(dt > 0 && dt < 4){
+      STATS[cur.name] = (STATS[cur.name] || 0) + dt;
+      statDirty = 1;
+      paintStat();
+    }
+  }
+  statLast = now;
+}
+au.addEventListener('timeupdate', statTick);
+/* 这些事件之后时间基准都不再可信，重新取一次 */
+['play', 'playing', 'pause', 'seeking', 'seeked', 'waiting', 'ended'].forEach(ev => {
+  au.addEventListener(ev, () => { statLast = 0; });
+});
+
+/* 10 秒落一次盘；写库不 await，不能为了记时长卡住播放 */
+async function flushStats(){
+  if(!statDirty) return;
+  statDirty = 0;
+  for(const k of Object.keys(STATS)) STATS[k] = Math.round(STATS[k]);
+  await DB.set('stats', STATS).catch(()=>{});
+}
+setInterval(() => { flushStats(); }, 10000);
+window.addEventListener('pagehide', flushStats);
+
+/* 只绑一次；回调里读的是全局 au / cur / songs，切歌不用重绑。
+   放在文件靠后执行，确保 playPrev / playNext / songs 都已就位 */
+msBind();
+
+/* 后台保活：页面进后台后 rAF 停摆，位置状态就再不更新了。
+   部分机型/Chrome 版本会把「长时间收不到更新」的媒体会话判为已结束，把卡片收走。
+   定时器在后台仍会跑（最差被节流到一分钟一次，也够用），顺手把状态顶回 playing，
+   防止某些 ROM 在音频实际还在响的时候把会话标成暂停。 */
+setInterval(() => {
+  if(!document.hidden || au.paused) return;
+  msSetState('playing');
+  msSetPos();
+}, 2000);
+
+/* 回到前台时把卡片补全一遍：后台切过歌的话歌名/进度可能是旧的 */
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) return;
+  if(!cur) return;
+  msSetMetadata(cur.name);
+  msSetState(au.paused ? 'paused' : 'playing');
+  msSetPos(true);
+});
+
+/* 预览模式：地址后加 ?demo 可无音频查看排版 */
+async function runDemo(){
+  const demo = [
+    ['夜明けの風が　窓を叩く','黎明的风　敲着窗'],
+    ['まだ眠い目を　こすりながら','还揉着惺忪的睡眼'],
+    ['昨日の言葉が　胸に残って','昨天那句话　还留在心里'],
+    ['一人で大人になった気がした','觉得自己已经一个人长大了'],
+    ['歩き出すよ　この街の向こうへ','走出去吧　朝着这条街的那一头'],
+    ['約束なんて　要らないから','不需要什么约定'],
+    ['立ち尽くした　夕暮れの駅で','在黄昏的车站　伫立不动'],
+    ['"宝物"がぴったりだね','“宝物”正合适呢'],
+    ['ただ君の声を　覚えていたい','只想记住你的声音'],
+    /* 副歌重复：这两句和上面一字不差，用来验证「同句断句联动」 */
+    ['約束なんて　要らないから','不需要什么约定'],
+    ['立ち尽くした　夕暮れの駅で','在黄昏的车站　伫立不动']
+  ];
+  cur = { name: 'demo.mp3', rec: null, url: '' };
+  keyShift = 0; paintKey();
+  $('#pTitle').innerHTML = '<span class="nm">夜明けの歌</span>';
+  /* 只为在预览里看清「总3h12m」和已学会徽章的排版，不落盘 */
+  STATS['demo.mp3'] = 3 * 3600 + 12 * 60;
+  LEARNED['demo.mp3'] = 1;
+  paintLearned(); paintStat();
+  $('#pTime').textContent = '0:42 / 4:05';
+  $('#list').classList.add('hidden');
+  $('#player').classList.remove('hidden');
+  fitTools();
+  /* 演示数据自带 9 秒一行的假时间轴：预览里没有音频，均分算不出间隔 */
+  cur.rec = { hasTs: true, manual: {}, entries: demo.map((d, i) => ({ t: i * 9, jp: d[0], zh: d[1] })) };
+
+  /* ?demo&noengine：不经过分词/词典，注音写死，用来单看排版（无头环境 Worker 起不来） */
+  if(location.search.indexOf('noengine') >= 0){
+    const hard = {
+      '夜明けの風が　窓を叩く': '<ruby>夜明け<rt>よあけ</rt></ruby>の<span class="hg" data-g="风"><ruby>風<rt>かぜ</rt></ruby></span>が　<span class="hg" data-g="窗户"><ruby>窓<rt>まど</rt></ruby></span>を<ruby>叩く<rt>たたく</rt></ruby>',
+      'まだ眠い目を　こすりながら': 'まだ<span class="hg" data-g="困倦的"><ruby>眠い<rt>ねむい</rt></ruby></span><span class="hg" data-g="眼睛"><ruby>目<rt>め</rt></ruby></span>を　こすりながら',
+      '昨日の言葉が　胸に残って': '<span class="hg" data-g="昨天"><ruby>昨日<rt>きのう</rt></ruby></span>の<span class="hg" data-g="话语"><ruby>言葉<rt>ことば</rt></ruby></span>が　<span class="hg" data-g="胸口"><ruby>胸<rt>むね</rt></ruby></span>に<ruby>残って<rt>のこって</rt></ruby>',
+      '一人で大人になった気がした': '一人で<span class="hg" data-g="大人"><ruby>大人<rt>おとな</rt></ruby></span>になった<ruby>気<rt>き</rt></ruby>がした',
+      '歩き出すよ　この街の向こうへ': '<ruby>歩き出す<rt>あるきだす</rt></ruby>よ　この<span class="hg" data-g="街道"><ruby>街<rt>まち</rt></ruby></span>のむこうへ',
+      '約束なんて　要らないから': '<span class="hg" data-g="约定"><ruby>約束<rt>やくそく</rt></ruby></span>なんて　<span class="hg" data-g="不需要"><ruby>要らない<rt>いらない</rt></ruby></span>から',
+      '立ち尽くした　夕暮れの駅で': '<span class="hg" data-g="伫立不动"><ruby>立<rt>た</rt></ruby>ち<ruby>尽<rt>つ</rt></ruby>くした</span>　<ruby>夕暮れ<rt>ゆうぐれ</rt></ruby>の<ruby>駅<rt>えき</rt></ruby>で',
+      '"宝物"がぴったりだね': '"<span class="hg" data-g="宝物"><ruby>宝物<rt>たからもの</rt></ruby></span>"が<span class="hg" data-g="正合适">ぴったり</span>だね',
+      'ただ君の声を　覚えていたい': 'ただ<span class="hg" data-g="你"><ruby>君<rt>きみ</rt></ruby></span>の<span class="hg" data-g="声音"><ruby>声<rt>こえ</rt></ruby></span>を　<ruby>覚えて<rt>おぼえて</rt></ruby>いたい'
+    };
+    lines = demo.map((d, i) => ({ t: i * 9, jp: d[0], zh: d[1], html: hard[d[0]] || esc(d[0]) }));
+    recalcTimes();   /* 预览里也能试「调轴」：演示时间轴同样走统一偏移 */
+    curIdx = 2;
+    renderLyrics();
+    paintCur();
+    if(lines[2] && lines[2].el) lines[2].el.classList.add('open');
+    /* ?w390：无头截图窗口有最小宽度，套一个 390px 的框看真机换行 */
+    if(location.search.indexOf('w390') >= 0){
+      const p = document.getElementById('player');
+      p.style.width = '390px'; p.style.left = '0'; p.style.right = 'auto';
+      p.style.outline = '1px dashed #c8c4bb';
+    }
+    return;
+  }
+
+  await buildLines();
+  if(lines[2] && lines[2].el) lines[2].el.classList.add('open');
+  curIdx = 1; paintCur();
+}
+
+/* ================= 启动 ================= */
+
+/* 缓存卡住时的自救入口：打开 ./?flush 就注销 SW、清空所有 Cache Storage、回首页重来。
+   只动 caches —— **不碰 IndexedDB**，歌词记录和释义标注不会丢（词典 17MB 会重下） */
+async function flushIfAsked(){
+  if(!/[?&]flush\b/.test(location.search)) return false;
+  try{
+    if('serviceWorker' in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+  }catch(e){}
+  location.replace(location.pathname);
+  return true;
+}
+
+(async function boot(){
+  if(await flushIfAsked()) return;
+
+  if('serviceWorker' in navigator){
+    /* updateViaCache:'none'：连 sw.js 自身也不吃 HTTP 缓存。GitHub Pages 给它 600s，
+       默认策略下改完 sw.js 要等 10 分钟浏览器才发现有新版本 */
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(reg => { reg.update().catch(()=>{}); })
+      .catch(()=>{});
+  }
+  $('#pickDir').onclick = pickDir;
+
+  detectEnv();
+  renderEnv();
+  $('#tempPick').onclick = pickFiles;
+
+  $('#wsClose').onclick = () => $('#wordSheet').classList.add('hidden');
+  $('#wordSheet').onclick = ev => { if(ev.target.id === 'wordSheet') $('#wordSheet').classList.add('hidden'); };
+  $('#wsCopyLine').onclick = () => {
+    const t = $('#wsText').textContent;
+    if(t) copyText(t, '整句');
+  };
+  $('#wsTabs').onclick = ev => {
+    const b = ev.target.closest('button[data-t]');
+    if(b) setWsMode(b.getAttribute('data-t'));
+  };
+  /* 断句：点两字之间 = 切 / 合。用委托，因为间隙每次重画都会重建 */
+  $('#wsWords').onclick = ev => {
+    const b = ev.target.closest('.sk');
+    if(b && wsMode === 'seg'){ ev.preventDefault(); segToggle(+b.dataset.p); }
+  };
+  /* 还原成自动切法：把这一句（包括同句重复的每一处）的人工词表都删掉。
+     只删当前行的话，别的重复行还在用那份词表，这句会「看起来没还原」 */
+  $('#segAuto').onclick = async () => {
+    const ln = lines[wsIdx];
+    if(!ln || !cur || !cur.rec) return;
+    const targets = [wsIdx].concat(sameLinesOf(ln.jp, wsIdx));
+    const hit = targets.filter(i => cur.rec.seg && cur.rec.seg[i]);
+    if(hit.length){
+      for(const i of hit) delete cur.rec.seg[i];
+      if(!Object.keys(cur.rec.seg).length) delete cur.rec.seg;
+      persistSegSoon();
+      for(const i of targets) await refreshLine(i);
+      renderWsSeg();
+      toast(hit.length > 1 ? '这句和另外 ' + (hit.length - 1) + ' 处同句都还原成自动切法了' : '这句还原成自动切法了');
+    }else{
+      renderWsSeg();
+      toast('本来就是自动切法');
+    }
+  };
+  /* 释义默认只标本歌（写进 rec.gloss）；勾了「适用全部歌曲」才升到全局表。
+     全局表一条管所有歌、也管以后新加的歌，所以勾选时要把本歌的旧覆盖撤掉，
+     否则本歌还在显示旧值，看起来像没生效 */
+  $('#glSave').onclick = async () => {
+    if(!wsPick){ toast('先在上面的词里点一个'); return; }
+    const v = $('#glInput').value.trim();
+    const key = wsPickLemma || wsPick;
+    const all = $('#glAll').checked;
+    let msg;
+    if(all || !cur || !cur.rec){
+      if(v) GLOSS[key] = v; else delete GLOSS[key];
+      /* 早期版本按原文存过，删的时候一并清掉，免得删了还挂着 */
+      if(key !== wsPick && !v) delete GLOSS[wsPick];
+      await DB.set('gloss', GLOSS).catch(()=>{});
+      await setSongGloss(key, '');
+      if(key !== wsPick) await setSongGloss(wsPick, '');
+      msg = v ? ('全部歌已标注 ' + key + ' = ' + v) : ('已从全部歌里删掉 ' + key);
+      if(!all) msg += '（这首歌还没有歌词记录，只能存成全局）';
+    }else{
+      await setSongGloss(key, v);
+      if(key !== wsPick && !v) await setSongGloss(wsPick, '');
+      msg = v ? ('本歌已标注 ' + key + ' = ' + v) : ('已去掉本歌的 ' + key);
+      if(v && GLOSS[key] && GLOSS[key] !== v) msg += '（其它歌仍是「' + GLOSS[key] + '」）';
+      if(!v && GLOSS[key]) msg += '（全局释义「' + GLOSS[key] + '」还在，勾上才能一起删）';
+    }
+    toast(msg);
+    $('#glInput').value = v;
+    await refreshGloss();
+  };
+  $('#glDel').onclick = async () => {
+    if(!wsPick) return;
+    const key = wsPickLemma || wsPick;
+    const all = $('#glAll').checked;
+    $('#glInput').value = '';
+    if(all){
+      delete GLOSS[key];
+      if(key !== wsPick) delete GLOSS[wsPick];
+      await DB.set('gloss', GLOSS).catch(()=>{});
+      await setSongGloss(key, '');
+      if(key !== wsPick) await setSongGloss(wsPick, '');
+      toast('已从全部歌里删掉 ' + key);
+    }else{
+      await setSongGloss(key, '');
+      if(key !== wsPick) await setSongGloss(wsPick, '');
+      toast(GLOSS[key]
+        ? ('已去掉本歌的 ' + key + '（全局释义「' + GLOSS[key] + '」还在，勾上才能一起删）')
+        : ('已删除 ' + key));
+    }
+    await refreshGloss();
+  };
+
+  /* 人工注音：片假名自动转平假名，控制字符丢掉，其余**原样保留** ——
+     空格、/、～、・、（）、! 这些都是用来记连读、断拍、拉长的，不能再被吃掉。
+     只去首尾空白，中间空白留着（「か け」就是两拍） */
+  const cleanNote = s => kata2hira(String(s || ''))
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]/g, '')
+    .replace(/^\s+|\s+$/g, '');
+  $('#rdSave').onclick = async () => {
+    if(!wsPick){ toast('先在上面的词里点一个'); return; }
+    if(!cur || !cur.rec){ toast('这首歌还没有歌词，先贴歌词'); return; }
+    const v = cleanNote($('#rdInput').value);
+    const all = $('#rdAll').checked && !!v;
+    await setRead(wsPick, v);
+    let msg = v ? ('本歌已注音 ' + wsPick + ' → ' + v) : ('已恢复自动注音 ' + wsPick);
+    if(all){
+      const r = await applyReadAll(wsPick, v);
+      msg += r.wrote ? ('，套用到另外 ' + r.wrote + ' 首') : '';
+      if(r.kept) msg += '（' + r.kept + ' 首已标过别的读音，没动）';
+    }
+    toast(msg);
+    $('#rdInput').value = v;
+    await refreshGloss();
+  };
+  $('#rdDel').onclick = async () => {
+    if(!wsPick) return;
+    if(!cur || !cur.rec) return;
+    await setRead(wsPick, '');
+    $('#rdInput').value = '';
+    toast('本歌已恢复自动注音 ' + wsPick);
+    await refreshGloss();
+  };
+  $('#rdInput').addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){ ev.preventDefault(); $('#rdSave').click(); }
+  });
+  $('#glInput').addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){ ev.preventDefault(); $('#glSave').click(); }
+  });
+
+  $('#btnTr').onclick = () => {
+    applyAllTr(!allTr);
+    DB.set('allTr', allTr).catch(()=>{});
+  };
+
+  /* 全曲注音：只切 body 上的一个类，rt 由 CSS 藏起来 —— 不重新分词、不动行距，
+     所以正文一个字都不挪，纯粹是「看不见假名了」。用来验证能不能无注音唱下来。
+     开关状态看按钮本身（蓝框 / 灰框）就够，不再弹提示词打扰 */
+  $('#btnRuby').onclick = () => {
+    noRuby = !noRuby;
+    paintRuby();
+    DB.set('noRuby', noRuby).catch(()=>{});
+    /* 藏起 rt 之后行高可能跟着变一点点，顺手把当前句钉回去 */
+    pinCur();
+  };
+
+  /* 已学会：播放页点徽章切换，歌单里点行尾徽章也能切（那里 stopPropagation，不会误开歌） */
+  $('#pLearned').onclick = async () => {
+    if(!cur) return;
+    const on = await toggleLearned(cur.name);
+    paintLearned();
+    toast(on ? '已标记为学会' : '已取消学会标记');
+  };
+
+  /* 生词表、旧注音表、「全部译文」开关都要在第一次渲染歌词之前就位，否则第一首不生效 */
+  try{
+    await loadGloss();
+    await loadMeta();
+    await retireLegacyRead();
+    const savedTr = await DB.get('allTr');
+    if(savedTr) allTr = true;
+    paintTr();
+    /* 注音开关也接着上次：上次关着就还是关着，别每首歌都要再点一次 */
+    if(await DB.get('noRuby')) noRuby = true;
+    paintRuby();
+  }catch(e){}
+  paintRuby();   /* 存储读不出来也要把按钮状态画对（默认开） */
+  paintTr();
+
+  if(location.search.indexOf('demo') >= 0){
+    runDemo().catch(e => {
+      $('#lyrics').innerHTML = '<div class="empty">demo 出错：' + esc(e && e.message || e) + '</div>';
+    });
+  }
+
+  /* 存储不是必需品：读不出来也要能用，所以都不阻塞首屏 */
+  paintMode();
+  restoreDir();
+})();
+
+/* 授权到位后统一走这里：扫目录 → 回上次那首 */
+async function useDir(){
+  await scanDir();
+  const btn = $('#pickDir');
+  btn.textContent = '换一个文件夹';
+  btn.onclick = pickDir;
+  await resumeLast();
+}
+
+async function restoreDir(){
+  const savedMode = await DB.get('mode').catch(()=>null);
+  if(MODE_TXT[savedMode]){ mode = savedMode; paintMode(); }
+
+  const h = await DB.get('dir').catch(()=>null);
+  if(!h || !window.showDirectoryPicker) return;
+  dirHandle = h;
+
+  let perm = 'prompt';
+  try{ if(h.queryPermission) perm = await h.queryPermission({ mode: 'read' }); }catch(e){}
+
+  /* 权限还在（已安装的 PWA 常见）：零点击恢复 */
+  if(perm === 'granted'){ await useDir(); return; }
+
+  /* 权限被浏览器收回：一次点击换回来，不用重选文件夹 */
+  const btn = $('#pickDir');
+  btn.textContent = '继续上次的歌（点一下授权）';
+  btn.onclick = async () => {
+    try{
+      let p2 = 'granted';
+      if(h.requestPermission) p2 = await h.requestPermission({ mode: 'read' });
+      if(p2 === 'granted'){
+        dirHandle = h;
+        await useDir();
+      }else{
+        toast('没拿到授权，重新选一次文件夹');
+        btn.textContent = '选择音乐文件夹';
+        btn.onclick = pickDir;
+      }
+    }catch(e){ toast('授权失败：' + (e.message || e)); }
+  };
+}
+
+/* 打开就是上次那首：加载好、回到上次听到的位置，播放仍等用户点 */
+async function resumeLast(){
+  const last = await DB.get('last').catch(()=>null);
+  if(!last || !last.name) return;
+  const i = songs.findIndex(s => s.name === last.name);
+  if(i < 0) return;
+  await openSong(i, { auto: true });
+}
+</script>
+</body>
+</html>
