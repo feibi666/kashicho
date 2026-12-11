@@ -3,12 +3,12 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 22:00 · **proto 已改、正式版未动**（`5dd568e`）· 正式版仍停 `76c3e8b` / 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-11 22:35 · 业务代码停在 `1b49698` · 线上 `SHELL v40` / `DICT v4` / Worker `?v=13`
 >
-> ⏳ **待验收（2026-12-11 这一轮，只动 `proto.html`）**：
-> ① `85fd818` 全注/全译关态**不再填底色**，只留虚线框（§5.29）；
-> ② `5dd568e` 底色改 B 方案：**颗粒层和 mask 层全删**，三团径向只压坡长、色相不改，封面色改成平涂（§5.30）。
-> 用户说「发布」之前**别**同步进 `index.html`，也别 bump `SHELL`。
+> ✅ **v40 已发布**（2026-12-11 22:30，`1b49698`）：§5.29 关态不填底色 + §5.30 B 方案（删颗粒、删 mask、
+> 坡压顶/底各 1/4）一起进 `index.html`，`SHELL v39 → v40`。`proto.html` 与正式版业务代码逐字一致，
+> `git diff --no-index --stat proto.html index.html` = **2/68**（只差 title 与 `renderEnv()`）。
+> 详见 §5.31。
 >
 > ✅ **v39 已发布**（2026-12-11 01:20，`76c3e8b`）：界面美化 A–G 全部进了 `index.html`，
 > `proto.html` 同步成同一份内容（只差自检条），`SHELL v38 → v39`。三份 HTML 的业务代码逐字一致。
@@ -1017,7 +1017,32 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 `.l3` 里的「遮罩 ✓/✗」换成「平涂 `251,248,241`」（读 `body` 的 computed `background-color`）——
 `::before` 没了，原来那项永远报 ✗。「坡 n/3」不变（仍是 3 层 `radial-gradient`）。
 
-**没做的事**：`index.html` 未同步、`SHELL` 未 bump；`--bg` / 墨色 / 分区色一个字没动。
+**没做的事**：`--bg` / 墨色 / 分区色一个字没动。（发布同步见 §5.31。）
+
+---
+
+### 5.31 发布 v40（`1b49698`）
+
+用户 2026-12-11 22:31 说「发布」，把 §5.29 + §5.30 一起推进 `index.html`，`SHELL v39 → v40`。
+
+**怎么做的**：按 §6.1 用脚本把 `proto.html` 复制成 `index.html` 后剥自检条（比手改可靠，每步都断言命中次数）：
+title、`#envbar` CSS 块（注释 + 10 行）、`<div id="envbar">`、`BUILD`（含 2 行版本戳注释）、
+`renderCheck()` 整块、`?tint` 调试块；`renderEnv()` 换回只判断 `!env.hasDir` 的最小版本（逐字取自旧 `index.html`）。
+
+**踩到一个坑**：`renderEnv()` 的替换只吃到 `#envDemo` 那行为止，而 `proto.html` 的 `renderEnv` 末尾
+**还有一段重复的 `if(!env.hasDir){…}` 兜底**（原型里自检条 + 兜底各写了一遍），结果 `index.html` 里
+多出一个游离的 `if` 块 —— `node --check` 立刻报 `SyntaxError: Unexpected token '}'`。
+所以**语法自检不是走过场**：剥完必须跑，报错就去看 `renderEnv` 附近有没有残留。
+（那段兜底在原型里是「自检条显示警告 + 真的禁用按钮」，正式版只有后半段，属于允许的差异。）
+
+**验收数据**：`git diff --no-index --stat proto.html index.html` = **2/68**（2 插入 = title 与 toast 那行，
+68 删除 = 自检条全部）；`envbar|envCopy|envDemo|renderCheck|BUILD|tint` 在 `index.html` 里**零命中**；
+抽内联 `<script>` 跑 `node --check` 通过；线上 `index.html`（217884 B）核对：`<title>肥嘟嘟音乐</title>`、
+`envbar`/`renderCheck`/`BUILD`/`feTurbulence`/`body::before` 全 0、`background-color:transparent` 1、
+`radial-gradient(72% 18%` 1、`ART_FLAT` 3，`sw.js` 首行为 `kashicho-shell-v40`。
+
+> 本机这台机器上 **没有 Chrome / Playwright**（`node -e require('playwright')` → no pw），
+> 所以这一轮只做了静态核对 + 线上抓取，没做无头截图冒烟。以后要跑 §6 第 7 步的截图验收，先确认环境有浏览器。
 
 ---
 
@@ -1432,3 +1457,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `76c3e8b` | **正式版上线**（`SHELL v39`）：美化 A–G + §5.28 全部并进 `index.html`（按 §6.1 剥自检条：title / `#envbar` CSS 11 行 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `renderEnv()` 主体 / `?tint` 块），`proto.html` 同步成同一份。验收 `git diff --no-index --stat proto.html index.html` = **2/68**，`envbar\|envCopy\|envDemo\|renderCheck\|BUILD\|tint` 零命中；三份 HTML 抽 `<script>` 跑 `node --check` 全过；线上 `index.html` 冒烟（390×844 dsf2）：title 无后缀、无 `#envbar`、坡 3 层、注入青色封面 → `--art rgba(188,224,230,.78)`、`::before` 同步、无横向溢出、零异常 |
 | `85fd818` | **关态开关不填底 + 抖动层去条纹**（只动 `proto.html`，待验收）：`.tbtn.off` 去掉 `--surf2` 灰底改 `transparent`（灰底看着像按下去了，用户 2026-12-11 定：只留虚线框）；新增 `body::after` 一层 180px `feTurbulence` 颗粒（alpha = 噪声 R × `.03`，`repeat`），盖在 `body::before` 之上，治「渐变有可见条纹」—— 真因是 8bit 台阶：左上白光在 R 通道只有 4 级（宽带）、`::before` 遮罩 255 级摊整屏（3~4px 细纹）。坡道停点一个字没动，`SHELL` 未 bump。详见 §5.29（颗粒部分已被下一条删掉） |
 | `5dd568e` | **B 方案：删颗粒、删 mask，坡压进顶/底各 1/4**（只动 `proto.html`）：用户否掉颗粒（影响观感），改成从源头压台阶 —— 台阶数=色差改不了，平台宽=坡长÷台阶数，所以只压坡长：白光 `72% 18% at 16% -5%`（收在 13% 高）、暖光 `58% 18% at 92% 0%`（18%）、沉积 `150% 36% at 50% 112%`（从 76% 起），颜色一个没改、停点一律 0→100%。`body::before`（纯色+全屏 mask，3~4px 细纹的来源）整层删掉，封面色改成 `body` 的平涂 `background-color`（`setArt` 按 `ART_FLAT .28` 混进 `ART_BASE`），纯色无坡无台阶、切歌 0.7s 过渡靠 background-color 自己。自检条「遮罩」换成「平涂」，`?tint` 同步铺底。`SHELL` 未 bump。详见 §5.30 |
+| `1b49698` | **正式版 v40**（`SHELL v40`）：§5.29 + §5.30 一起发布。`index.html` 由 `proto.html` 脚本化复制后剥自检条（title / `#envbar` CSS 块 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `?tint` 块），`renderEnv()` 换回只判断 `!env.hasDir` 的最小版本。差异 **2/68**，自检标识零命中，`node --check` 通过，线上核对 `<title>肥嘟嘟音乐</title>`、`feTurbulence`/`body::before` 全 0、`SHELL v40`。坑：`renderEnv` 末尾那段重复兜底会残留成游离 `if` 块，语法自检当场抓到。详见 §5.31 |
