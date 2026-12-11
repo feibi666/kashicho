@@ -3,10 +3,11 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 20:40 · **proto 已改、正式版未动**（`85fd818`）· 正式版仍停 `76c3e8b` / 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-11 22:00 · **proto 已改、正式版未动**（`5dd568e`）· 正式版仍停 `76c3e8b` / 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
 >
-> ⏳ **待验收（2026-12-11 这一轮）**：`85fd818` 只动 `proto.html` —— ① 全注/全译关态**不再填底色**，只留虚线框；
-> ② 底色加了一层极淡颗粒（`body::after`，180px tile）去 8bit 台阶，治「渐变有可见条纹」。详见 §5.29。
+> ⏳ **待验收（2026-12-11 这一轮，只动 `proto.html`）**：
+> ① `85fd818` 全注/全译关态**不再填底色**，只留虚线框（§5.29）；
+> ② `5dd568e` 底色改 B 方案：**颗粒层和 mask 层全删**，三团径向只压坡长、色相不改，封面色改成平涂（§5.30）。
 > 用户说「发布」之前**别**同步进 `index.html`，也别 bump `SHELL`。
 >
 > ✅ **v39 已发布**（2026-12-11 01:20，`76c3e8b`）：界面美化 A–G 全部进了 `index.html`，
@@ -979,6 +980,45 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 
 **没做的事**：坡道三个停点一个字没动（用户已验收过的 bg3），只在其上叠颗粒；`SHELL` 未 bump（只改 proto）。
 
+> ⚠️ 这一版的颗粒层已被 `5dd568e` **整层删掉**（用户：「非得有颗粒和条纹吗？都比较影响观感」）。留档只为了说明「颗粒是补丁、不是方案」。
+
+### 5.30 B 方案：删颗粒、删 mask，坡压进顶/底各 1/4 屏（`5dd568e`）
+
+用户否掉了 §5.29 的颗粒（「影响观感」），要把条纹从源头治。三条路线（A 去掉光感 / B 压短坡 / C 导出带抖动的图）里选了 **B**。
+
+**1. 台阶数改不了，能改的只有坡长**
+
+8bit 屏上一段渐变的台阶数 = 色差（LSB），跟坡度无关；台阶**平台有多宽** = 坡长 ÷ 台阶数。
+所以「坡越短 → 平台越窄 → 越看不见」，这是纯几何，不需要贴图、不需要颗粒。
+
+| 层 | 旧（bg3） | 新 | 坡实际收在哪 |
+|---|---|---|---|
+| 左上白光 | `70% 42% at 18% -10%`，停点 60% | `72% 18% at 16% -5%`，停点 100% | 13% 屏高 |
+| 右上暖光 | `66% 32% at 92% 2%`，停点 62% | `58% 18% at 92% 0%`，停点 100% | 18% 屏高 |
+| 底部沉积 | `140% 58% at 50% 112%`，停点 66% | `150% 36% at 50% 112%`，停点 100% | 从 76% 起 |
+
+**颜色一个没改**（用户验收过的那三团色相原样），只改椭圆半径和停点；停点一律 0→100%，
+不再写中间值（几何变陡后，中间停点反而在坡里造两个硬转折）。
+白光那团必须压得最狠：它的色差只有 4 级（`#FFFFFF` vs 底 `#FBF8F1` 只在 R 差 4），
+坡长 ÷ 4 = 平台宽，1/4 屏时还有一百多像素一道，压到 13% 才到 ~38px。
+**这是它唯一能治的杠杆** —— 想再进一步只能砍掉这团光（A 方案）。
+
+**2. 封面色：纯色 + mask → 平涂**
+
+`body::before`（整块色 + 全屏 mask 从 0 爬到 1）是 3~4px 高频细纹的来源，整层删掉。
+封面色改成 `body` 的 `background-color`：`setArt()` 里把取色结果按 `ART_FLAT = .28`
+混进 `ART_BASE`（`#FBF8F1`，**改底色必须同步改这个常量**），得到一个**实色**。
+纯色没有坡就没有台阶，整页仍然跟封面走；`background-color` 本身可过渡，
+切歌那 0.7s 淡入原样保留，还少一层 fixed 元素和一整个 mask。
+`--art` 现在**只给自检行读**，不参与绘制（`?tint` 两个都设才看得出来）。
+
+**3. 自检条 / `?tint` 同步改**
+
+`.l3` 里的「遮罩 ✓/✗」换成「平涂 `251,248,241`」（读 `body` 的 computed `background-color`）——
+`::before` 没了，原来那项永远报 ✗。「坡 n/3」不变（仍是 3 层 `radial-gradient`）。
+
+**没做的事**：`index.html` 未同步、`SHELL` 未 bump；`--bg` / 墨色 / 分区色一个字没动。
+
 ---
 
 ## 6. 发版流程（固定）
@@ -1001,6 +1041,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
    node --check "$env:TEMP\kc.js"
    ```
 5. 提交（message 用英文，中文会乱码）
+   > ⚠️ 本文件原本是 **CRLF**，而编辑器/改写工具会把它整份翻成 LF，提交时变成「1400 行全改」。
+   > 提交 `HANDOVER.md` 之前先归一一次（PowerShell）：`$t=[IO.File]::ReadAllText($p); $t=$t -replace "`r`n","`n" -replace "`n","`r`n"; [IO.File]::WriteAllText($p,$t,(New-Object Text.UTF8Encoding($false)))`，
+   > 然后 `git diff --stat` 应只剩你实际改的那几十行。
 6. push **必须挂 Clash**：
    ```
    git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 push origin main
@@ -1387,4 +1430,5 @@ python -m http.server 8765 --bind 127.0.0.1
 | `2d0e1b5` | **渲染自检行 + `?tint`**（只动 `proto-ui.html`）：手机拿到新 `BUILD` 仍是旧界面，转查渲染。第三行输出 `坡 N/3 · 玻璃 · 遮罩 · art · 视口×dpr`（数 `backgroundImage` 里的 `radial-gradient`、`CSS.supports(backdrop-filter)`、`::before` 的 `maskImage`、当前 `--art`）；`?tint` 把 `--art` 强设成蓝，用来分辨「层没画」和「画了但太淡」。**必须在 `renderEnv()` 之前设**。详见 §5.27 |
 | `f7eddf0` | **坡道加深 + 取色加浓 + 远程封面补 CORS**（只动 `proto-ui.html`）：三团径向原来用 `transparent` 收，Chrome 按透明插值把中段冲淡 —— 改同色 `rgba(r,g,b,0)` 停点，底部沉积 `#F1E7D0 → #EADFC2`、底色 `#FBF8F1`；`setArt` 从 `S:.10–.38 / L:.86 / a:.58` 放到 `S:.20–.58 / L:.82 / a:.78`，遮罩上提 `0@6% → .45@48% → 1@100%`；`artFromCover` 改 `grab(cors)` 两段式（先 `crossOrigin=anonymous`，失败再裸取），修掉图床跨域污染让远程封面永远取不到色。详见 §5.28 |
 | `76c3e8b` | **正式版上线**（`SHELL v39`）：美化 A–G + §5.28 全部并进 `index.html`（按 §6.1 剥自检条：title / `#envbar` CSS 11 行 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `renderEnv()` 主体 / `?tint` 块），`proto.html` 同步成同一份。验收 `git diff --no-index --stat proto.html index.html` = **2/68**，`envbar\|envCopy\|envDemo\|renderCheck\|BUILD\|tint` 零命中；三份 HTML 抽 `<script>` 跑 `node --check` 全过；线上 `index.html` 冒烟（390×844 dsf2）：title 无后缀、无 `#envbar`、坡 3 层、注入青色封面 → `--art rgba(188,224,230,.78)`、`::before` 同步、无横向溢出、零异常 |
-| `85fd818` | **关态开关不填底 + 抖动层去条纹**（只动 `proto.html`，待验收）：`.tbtn.off` 去掉 `--surf2` 灰底改 `transparent`（灰底看着像按下去了，用户 2026-12-11 定：只留虚线框）；新增 `body::after` 一层 180px `feTurbulence` 颗粒（alpha = 噪声 R × `.03`，`repeat`），盖在 `body::before` 之上，治「渐变有可见条纹」—— 真因是 8bit 台阶：左上白光在 R 通道只有 4 级（宽带）、`::before` 遮罩 255 级摊整屏（3~4px 细纹）。坡道停点一个字没动，`SHELL` 未 bump。详见 §5.29 |
+| `85fd818` | **关态开关不填底 + 抖动层去条纹**（只动 `proto.html`，待验收）：`.tbtn.off` 去掉 `--surf2` 灰底改 `transparent`（灰底看着像按下去了，用户 2026-12-11 定：只留虚线框）；新增 `body::after` 一层 180px `feTurbulence` 颗粒（alpha = 噪声 R × `.03`，`repeat`），盖在 `body::before` 之上，治「渐变有可见条纹」—— 真因是 8bit 台阶：左上白光在 R 通道只有 4 级（宽带）、`::before` 遮罩 255 级摊整屏（3~4px 细纹）。坡道停点一个字没动，`SHELL` 未 bump。详见 §5.29（颗粒部分已被下一条删掉） |
+| `5dd568e` | **B 方案：删颗粒、删 mask，坡压进顶/底各 1/4**（只动 `proto.html`）：用户否掉颗粒（影响观感），改成从源头压台阶 —— 台阶数=色差改不了，平台宽=坡长÷台阶数，所以只压坡长：白光 `72% 18% at 16% -5%`（收在 13% 高）、暖光 `58% 18% at 92% 0%`（18%）、沉积 `150% 36% at 50% 112%`（从 76% 起），颜色一个没改、停点一律 0→100%。`body::before`（纯色+全屏 mask，3~4px 细纹的来源）整层删掉，封面色改成 `body` 的平涂 `background-color`（`setArt` 按 `ART_FLAT .28` 混进 `ART_BASE`），纯色无坡无台阶、切歌 0.7s 过渡靠 background-color 自己。自检条「遮罩」换成「平涂」，`?tint` 同步铺底。`SHELL` 未 bump。详见 §5.30 |
