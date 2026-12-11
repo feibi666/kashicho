@@ -3,7 +3,7 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 01:26 · 对应提交 `76c3e8b` · 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-11 20:20 · 业务代码停在 `76c3e8b` · 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
 >
 > ✅ **v39 已发布**（2026-12-11 01:20，`76c3e8b`）：界面美化 A–G 全部进了 `index.html`，
 > `proto.html` 同步成同一份内容（只差自检条），`SHELL v38 → v39`。三份 HTML 的业务代码逐字一致。
@@ -14,6 +14,11 @@
 > G 底色坡道（三层径向，底部沉积 `#EADFC2`）+ 乳白玻璃底栏 + 整页底色跟封面走（青封面 → `rgba(188,224,230,.78)`）。
 > 歌词 / 注音 / 释义的分区色一个没动。
 >
+> 🔜 **下一轮从这四件事开始**（都是 v39 之后才暴露的，别重复调查）
+> ① **真机验收美化**：滑动是否掉帧、邻句 `scale(.88)` 是否发软、抽屉打开那一下是否卡 —— 这三条只能用户自己看，代码侧已无可测项。
+> ② **升级要划两次**：SW 是缓存优先，v38→v39 得把主屏窗口整个划掉，开两次才吃到新版（第一次装缓存、第二次才是它渲染）。
+> ③ **歌单封面占位块还在按歌名哈希出任意色相**：这是页面上唯一还会「乱冒色」的地方，是否收成主色三档等用户拍板。
+> ④ **hover 面层**（调色板第 10 个角色）没做，现在按下用墨色 alpha 叠，够用但不算一层；「12 令牌三套主题」方案提过、搁置（用户要保留分区色）。
 >
 > ✅ **启动提速**（`d6d6c3d` + `bfaf8c5`）：从主屏打开时先闪几秒 App 图标的问题修掉了。真因不是启动页本身，而是 `sw.js`
 > 导航走「网络优先 + `cache:'reload'`」，每次启动都重下 174KB HTML。改成缓存优先 + 后台 `no-cache` 校验后，
@@ -34,7 +39,7 @@
 |---|---|
 | 线上地址 | `https://feibi666.github.io/kashicho/`（手机主屏图标点开即是） |
 | 原型地址 | 同上换 `proto.html`，加 `?demo` 可无音频看排版 |
-| 美化副本 | 同上换 **`proto-ui.html`**（界面改版实验，定稿才并回 proto），`?demo` 同样可用 |
+| 美化副本 | 同上换 **`proto-ui.html`**（这轮美化的实验副本，**已于 v39 并回 `proto.html` / `index.html`，现在只留作对照**），`?demo` 同样可用 |
 | 仓库 | `https://github.com/feibi666/kashicho`（public，Pages 免费版必须公开） |
 | 本地目录 | `G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\` |
 | 当前 HEAD | `76c3e8b`（**v39 发版**：美化全套进 `index.html`，`proto.html` 同步，`SHELL v39`）。其后只有文档提交；三份 HTML 业务代码逐字一致，`git diff --no-index --stat proto.html index.html` = **2/68**，全部落在自检条 |
@@ -636,7 +641,7 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 - **「全注」开关不再弹 toast**，状态只看按钮本身；`pinCur()` 仍保留（藏 rt 后行高会动一点）。
 - **选段内当前句**：`#DAE7F3` → `#DEEDEC`（偏暖的浅青蓝，亮度贴近暖色带、色相往黄侧偏），真机上一眼能分出「在区间内 + 当前句」；左端暖条 `#D8C9A6` → `#C8A24B`（更醒目，宽度仍 3px、不断口）。四种候选（`#DCEBEC/#E3ECEC/#E6EDE7/#E2EBE9`）做过对照页截图，选了青蓝这档——纯绿的会像「禁用/成功」，纯蓝又回到分不清。
 
-### 5.22 关态虚线在真机上连成实线 → 改用 SVG `dasharray`（2026-12-10，`f0639e7`，未发版）
+### 5.22 关态虚线在真机上连成实线 → 改用 SVG `dasharray`（2026-12-10，`f0639e7`，随 v39 发版）
 
 **现象**：`border:1px dashed` 的「全注/全译」关态框，在真机上看起来是一条实线。
 
@@ -1254,7 +1259,7 @@ python -m http.server 8765 --bind 127.0.0.1
 6. **歌词靠字号差建立主次（最关键）**：当前句 40pt，其余 ×0.55（≈22pt），译文 18pt 再 ×0.8，行距 34；**所有行都按 40pt 排版、只是绘制时缩放**，所以换行不重排。我们正好相反：全部 18.5px 等大，只用一块浅蓝底表示当前句 —— **这就是「朴素」的根本原因：只有颜色差，没有尺度差**。
 7. **中文/日文小字重封顶 600**：iOS 苹方最粗只到 Semibold，请求 700 会伪粗，13–16pt 汉字糊成一团。
 
-**四档落地方案（按性价比）· 进度**：**A ✅ B ✅ C ✅ D ✅ F ✅**（`5cdc08e` → `e609eae` → `340a2ed` → `3f8bf40`，在 `proto-ui.html`）
+**落地方案 · 进度**：**A ✅ B ✅ C ✅ D ✅ E ✅ F ✅ G ✅ —— 全部随 v39 上车**（`5cdc08e` → `e609eae` → `340a2ed` → `b84b4cb` → `3f8bf40` → `7a80e8b` → `f7eddf0` → `76c3e8b`）
 
 - **A ✅ 歌词主次**（`5cdc08e`，`e609eae` / `340a2ed` 两轮修正）：当前句 **21px / 500** 满墨；邻句 **视觉 18.5px / 400 / `--fg`**（`transform:scale(.88)`，因为布局仍按 21px，所以折行点不变）、**不缩小、不转灰、不加粗**—— 用户原话「学歌需要提前看到下一句歌词」。上下 24px 渐隐保留。**实现上不是改 `font-size`，是「所有行按 21px 排版 + `transform` 收尺度」**，理由见 §5.23。
 - **B ✅ 歌单行**（`5cdc08e`）：44px 封面缩略图（只读库里 `cover:`，没有就用歌名首字 + 哈希色占位块）、按下叠 6% 墨色、分隔线改成从文字左缘内缩短线。
@@ -1262,19 +1267,21 @@ python -m http.server 8765 --bind 127.0.0.1
 - **D ✅ 浮层质感**（`e609eae`）：模式菜单 / 音调菜单 / 所有底部抽屉改半透明 + `backdrop-filter` 模糊，菜单圆角 12、抽屉 20。
 - **F ✅ 面层语义三条全部落地**（`b84b4cb` 第 1 条 + `3f8bf40` 第 2、3 条）：① 抬升 = 更亮（`--surf` 纯白、`--surf2` 内陷、`--line` 加深）；② 面层补齐四档 + 遮罩 + 三档阴影（`--overlay` / `--menu` / `--scrim` / `--sh1..3` / `--shup`）；③ 强调色收敛成「只做主操作与选中态」，读音与徽章改中性墨 `--rt`，选中行只靠浅底 + 竖条。顺带歌单序号左缘对齐 `pickbtn`。详见 §5.24 / §5.25。
 
-**下一步**：等用户真机验收这一屏（重点看三条：滑动是否掉帧、邻句 `.88` 是否发软、抽屉打开那一下是否卡）。满意 → 把 `proto-ui.html` 的 diff 并回 `proto.html`，按 §6.1 发版并 bump `SHELL v39`。
+**下一步（v39 之后）**：① 等用户真机验收这一屏 —— 滑动是否掉帧、邻句 `.88` 是否发软、抽屉打开那一下是否卡（见顶部 🔜）；
+② 歌单封面占位块的哈希色要不要收成主色三档；③ hover 面层与「三套主题」方案，等用户重新提起再动。
+**别再做的**：把 diff 从 `proto-ui.html` 往回收 —— v39 已经收过了，`proto.html` 与 `index.html` 现在是同一份业务代码（差自检条）。
 
 **副本实验策略（用户 2026-12-10 明确要求）**
 
 > 「可以不改当前这一版吗？另外复制一份来修改」
 
-- 复制 `proto.html` → **`proto-ui.html`**，改动只落新文件。`proto.html`、`index.html`、`sw.js` 的 `SHELL`（现 v38）全部不动。
+- 复制 `proto.html` → **`proto-ui.html`**，改动只落新文件。`proto.html`、`index.html`、`sw.js` 的 `SHELL`（当时 v38，现在 v39）全部不动。
 - 线上地址 `https://feibi666.github.io/kashicho/proto-ui.html`，与 proto 同目录并列，真机可来回切着比。不满意直接删文件，零成本。
-- 定稿后再把 diff 合并回 `proto.html`，走原发版流程。**别直接在 proto-ui 上发版。**
+- ~~定稿后再把 diff 合并回 `proto.html`~~ —— **已按 §6.1 结账**（`76c3e8b`）。以后改版式直接改 `proto.html`，别再新开副本。
 - **耦合点一（必须是共享的）**：同源同库名 `kashicho` → 两个页面共用歌单、词典、设置、`key:<歌名>`。好处是不用重新导歌；代价是一边改坏词典另一边也坏。**决定：先共享，不隔离。**
 - **耦合点二（已确认）**：SW 作用域覆盖整个 `/kashicho/`，`proto-ui.html` 也在内。`sw.js` 只对 `scopePath` / `scopeBase` / `scopePath + 'index.html'` 走缓存优先，其余 `.html`（proto、proto-ui）一律 `no-cache` 回源且**不写缓存**（§5.14 `bfaf8c5`）→ **改完 proto-ui 刷新就是新版，不需要 bump `SHELL`**，也不会污染正式版缓存。
 
-**已做**：A + B + C + D + E + F（`5cdc08e` / `e609eae` / `340a2ed` / `b84b4cb` / `3f8bf40`）→ 线上 `https://feibi666.github.io/kashicho/proto-ui.html`。
+**已做**：A–G 全部（`5cdc08e` → `e609eae` → `340a2ed` → `b84b4cb` → `3f8bf40` → `7a80e8b` → `f7eddf0`），并已随 `76c3e8b` 进 `index.html`（`SHELL v39`）。`proto-ui.html` 从此只作对照，不再改。
 
 ---
 
@@ -1329,7 +1336,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | `f6c392b` | **播放列表行返工 + 全注/全译统一 + 撤读音例外 + 三处改名 + 选段叠色**（只改 proto，未发版）：`renderQueue()` 是独立模板，此前徽章是 `.qt` 兄弟、垂直居中在歌名与歌手之间且文案只有 `✓`，改成 `[歌名][✓会][词]`；`paintTr()` 与 `paintRuby()` 共用一套状态（开 `.act` / 关 `.off` 划一道但不淡显），四个两字按钮统一 `.tbtn.wide` + 12px；删 `#btnDic`「音」及其面板（`applyDict`/`rec.dict` 保留）；词→贴词、轴→取轴、调→音调；`.line.ab.cur` 改 `#DAE7F3` + 暖条不断。详见 §5.20 |
 | `b6a6270` | **徽章回右对齐 + 关态灰框 + 全注静默 + 选段混色再调**（只改 proto，未发版）：`.ti .tt` / `.qi .tt` 从 `flex:0 1 auto` 回 `flex:1 1 auto`，徽章（`flex:none`）钉回行尾同一列，长歌名照旧缩到 `…`；`.tbtn.off` 去掉删除线，改 1px **虚线**灰框 + 浅灰底 + 比 `--muted` 浅一档的灰字（`1px dashed #D3CDBE / #F5F3ED / #8A857E`，盒子尺寸与 `.act` 完全一致）；`#btnRuby` 的 toast 撤掉；`.line.ab.cur` `#DAE7F3` → `#DEEDEC`（偏暖浅青蓝），`.line.ab::after` 暖条 `#D8C9A6` → `#C8A24B` 更醒目。详见 §5.21 |
 | `070546d` | **正式版上线**（`SHELL v38`）：`b6a6270` / `7fd5c73` / `f97424f` 三次 proto 改动同步进 `index.html`（徽章右对齐、关态虚线灰框、全注静默、选段混色与暖条）。按 §6.1 反向剥离自检条，验收 `git diff --no-index --stat proto.html index.html` = **4/32**，`envbar\|envCopy\|envDemo` 零命中；线上 `index.html` / `proto.html` / `sw.js` 三者 MD5 与本地逐字节一致；正式版 iframe 冒烟：11 行 demo、`.tbtn.off` 实测 `dashed 1px / #F5F3ED / #8A857E`、`.tbtn.act` 实线 + `#E9F1FA`、`.line.ab.cur` = `#DEEDEC`、暖条 `#C8A24B`、无 `#envbar`、零异常 |
-| `f0639e7` | **关态虚线改 SVG `dasharray`**（只改 proto，未发版，线上 proto 已生效）：`border:1px dashed` 在真机上连成实线（段长/间距浏览器写死，CSS 不可调）。改 `background-image` 内联 SVG `<rect>` + `stroke-dasharray='5 4'`，配 `viewBox='0 0 34 26'`、`preserveAspectRatio='none'`、`vector-effect='non-scaling-stroke'`，线色 `#C9C1AF`（比原实线深一档）。`border-color:transparent` 保盒子尺寸。1x/2x/3x 三档截图验收。详见 §5.22 |
+| `f0639e7` | **关态虚线改 SVG `dasharray`**（当时只改 proto；随 `76c3e8b` / v39 一并进 `index.html`）：`border:1px dashed` 在真机上连成实线（段长/间距浏览器写死，CSS 不可调）。改 `background-image` 内联 SVG `<rect>` + `stroke-dasharray='5 4'`，配 `viewBox='0 0 34 26'`、`preserveAspectRatio='none'`、`vector-effect='non-scaling-stroke'`，线色 `#C9C1AF`（比原实线深一档）。`border-color:transparent` 保盒子尺寸。1x/2x/3x 三档截图验收。详见 §5.22 |
 | `5cdc08e` | **界面美化副本起步：A 歌词主次 + B 歌单行**（新建 `proto-ui.html`，`proto.html`/`index.html`/`sw.js` 未动）：从 proto 原样复制一份专供改版式，线上与 proto 并列、真机来回切。A：所有歌词行统一按 21px（≤379 窄屏 19px）排版，非当前句 `transform:scale(.78)` + `--muted`，当前句满尺寸满墨色，另加上下 24px 渐隐遮罩 —— **用 transform 而不是改 font-size，是为了换句时零回流、长句不重新折行**（详见 §5.23）。B：44px 封面缩略图（只读库里 `cover:`，没有就用歌名首字 + 哈希色占位块）、按下叠 6% 墨色、分隔线改为从文字左缘内缩的短线。C / D 未做 |
 | `e609eae` | **C 按钮徽章统一 + D 浮层质感 + A 修正**（只动 `proto-ui.html`）：A 邻句不再缩到 .78、不再转灰，改 `scale(.88)`——布局仍 21px、视觉回到原型的 18.5px；C 三档高度 26/34/38、按下统一 `scale(.96)`、徽章改 20px 填充式；D 模式/音调菜单与所有底部抽屉改半透明毛玻璃（圆角 12 / 20） |
 | `340a2ed` | **A 再修：邻句不加粗**（只动 `proto-ui.html`）：非当前句回到 `font-weight:400`，只有当前句 500 —— 邻句与原型完全一致（18.5px / 400 / 满墨），学歌时下一句就是原样 |
