@@ -103,23 +103,29 @@ button{font-family:inherit;background:none;border:0;color:inherit;padding:0;curs
 .dock{flex:none;background:rgba(255,255,255,.58);border-top:1px solid rgba(27,26,23,.05);box-shadow:none;
   -webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}
 
-/* ===== 底色：一条从顶到底的坡 + 一层跟封面走的色（bg3 定稿）=====
-   三团径向叠出「被照到」的不均匀：左上白光、右上一点暖、底部沉积。
-   底部是本页最深的色，所以底栏不用另外配色 —— 它就在坡底，
-   只要半透明白玻璃（rgba .58 + blur 16）压上去，就既不是白板、也不脏。
-   body::before 是封面色那一层：整块纯色 + 上淡下浓的遮罩，
-   切歌只改 background-color，所以能真过渡（渐变停点改不动，这点必须绕开）。
-   --art 默认全透明，没有封面时这一层不显示任何东西 */
+/* ===== 底色（2026-12-11 B 方案：三处光保留，坡全压进顶 / 底各 1/4 屏）=====
+   要治的是一个必然：8bit 屏存不下「跨半屏只差十几级」的长坡，长坡必然分出台阶，
+   台阶一宽就是可见条纹（左上那团白光在 R 通道上只有 251→255 这 4 级，每级一百多像素）。
+   **台阶数由色差定死，改不动；能改的只有坡有多长** —— 坡越短，每级台阶越窄，
+   窄到几像素时眼睛自己会平均掉，看着就是连续过渡。
+   所以三团径向**颜色一个没改**，只把椭圆半径压进顶 / 底各 1/4 屏，而且顶部两团比 1/4 还短：
+   白光在 13% 高度就收干净、暖光 18%，底部沉积从 76% 才开始往上收。
+   （白光那团的色差只有 4 级，坡越长每级平台越宽，所以它必须压得最短 —— 这是唯一能治它的杠杆。）
+   停点也不再写中间值（原来 60%/62%/66%），一律 0 → 100% —— 几何一变陡，
+   中间停点反而会在坡里造两个硬转折。中间那半屏是纯底色，什么都不画。
+
+   封面色不走「纯色 + mask」了：那一层的台阶是 3~4px 的高频细纹，最扎眼。
+   改成 body 的**平涂底色**（`background-color` = 底色与封面色按 FLAT 混出来的实色）：
+   纯色没有坡、没有台阶，整页都带一点色相；`background-color` 本身可过渡，
+   切歌那 0.7s 淡入原样保留，还少了一层 fixed 元素和一整个 mask。
+   混合在 setArt() 里算（FLAT / ART_BASE 两个常量），`--art` 留给自检行读。 */
 body{--art:rgba(241,231,208,0);
-  background:
-    radial-gradient(70% 42% at 18% -10%,#FFFFFF 0,rgba(255,255,255,0) 60%),
-    radial-gradient(66% 32% at 92% 2%,#FFF4DC 0,rgba(255,244,220,0) 62%),
-    radial-gradient(140% 58% at 50% 112%,#EADFC2 0,rgba(234,223,194,0) 66%),
-    #FBF8F1}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background-color:var(--art);transition:background-color .7s ease;
-  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%);
-  mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%)}
+  background-color:#FBF8F1;
+  background-image:
+    radial-gradient(72% 18% at 16% -5%,#FFFFFF 0,rgba(255,255,255,0) 100%),
+    radial-gradient(58% 18% at 92% 0%,#FFF4DC 0,rgba(255,244,220,0) 100%),
+    radial-gradient(150% 36% at 50% 112%,#EADFC2 0,rgba(234,223,194,0) 100%);
+  transition:background-color .7s ease}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
 /* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
    歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
@@ -211,17 +217,20 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .qbtn{flex:none;height:20px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;
   font-size:11px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
-   关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
-   虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
-   字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮；
-   底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档。
+   关着 = .off（**底色完全不变**，只留一圈**虚线**灰框 + 更灰的字）。
+   关态不填底色是用户 2026-12-11 定的：填了 --surf2 之后那块灰底看着像「按下去了」，
+   跟旁边「贴词/取轴」不是一路；不填反而最像开关 —— 空着 = 关着，虚线框本身就是「现在是关的」的暗示，
+   底色跟周围彻底一致，开/关之间只靠「实线蓝圈 + 蓝底」这一档差异来区分，切换时眼睛不追底色。
+   边框始终 1px，开关两态盒子大小完全一样，切换时不抖。
+   字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮。
    **虚线不能用 border-style:dashed**：段长/间距由浏览器定（≈3px 段 3px 空），CSS 调不了，
    在 2x/3x 的真机上密集像素一糊就连成实线了。改成内联 SVG 画一圈 stroke-dasharray，
    段长/间距都由我们说了算（5px 段 / 4px 空）；stroke 加 vector-effect:non-scaling-stroke，
    盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
-   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
+   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见。
+   不填底色后虚线是全页唯一能看见「框」的东西，所以段数不能再加密，5/4 已是肉眼刚好看得清的下限 */
 .tbtn.off{
-  color:#8A857E;border-color:transparent;background-color:var(--surf2);
+  color:#8A857E;border-color:transparent;background-color:transparent;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-size:100% 100%;
 }
@@ -3874,15 +3883,27 @@ function hsl2rgb(h, s, l){
 }
 /* 没有封面色就清掉变量 —— 回到默认那张暖纸。
    原来 S 只在 .10–.38、L .86、alpha .58，手机上看着和暖纸没区别，等于白做；
-   现在放宽到 .20–.58 / L .82 / alpha .78：仍然是一层淡色，但色相能认出来了。
-   墨色一律不动，--fg 在 L .82 的底上仍有 9:1 以上，歌词和注音的对比度不受影响。 */
+   现在放宽到 .20–.58 / L .82：仍然是一层淡色，但色相能认出来了。
+   墨色一律不动，--fg 在混过色的底上仍有 9:1 以上，歌词和注音的对比度不受影响。
+
+   **落地方式是平涂，不是渐变**（2026-12-11 B 方案，见 body 上面那段注释）：
+   ART_FLAT 是「封面色混进底色的比例」，混完是一个**实色**，直接当 background-color 用 ——
+   纯色没有坡就没有台阶，整页都带一点色相，切歌靠 background-color 自己的 0.7s 过渡。
+   ART_BASE 必须跟着 --bg（#FBF8F1）一起改，否则「无封面」时底色回不到原值。 */
+const ART_FLAT = .28, ART_BASE = [251, 248, 241];
 function setArt(rgb){
   const b = document.body;
-  if(!rgb){ b.style.removeProperty('--art'); return; }
+  if(!rgb){
+    b.style.removeProperty('--art');
+    b.style.removeProperty('background-color');
+    return;
+  }
   const hsl = rgb2hsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
   const s = Math.max(.20, Math.min(.58, hsl[1] * .85));
   const c = hsl2rgb(hsl[0], s, .82).map(v => Math.round(v * 255));
-  b.style.setProperty('--art', 'rgba(' + c.join(',') + ',.78)');
+  b.style.setProperty('--art', 'rgba(' + c.join(',') + ',.78)');   /* 只给自检行看，不参与绘制 */
+  b.style.backgroundColor = 'rgb(' + c.map((v, i) =>
+    Math.round(ART_BASE[i] + (v - ART_BASE[i]) * ART_FLAT)).join(',') + ')';
 }
 function artFromCover(url){
   const my = ++artSeq;                 /* 连续切歌时只认最后一次 */
