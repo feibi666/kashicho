@@ -120,6 +120,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background-color:var(--art);transition:background-color .7s ease;
   -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%);
   mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 6%,rgba(0,0,0,.45) 48%,#000 100%)}
+/* ===== 抖动层：把坡道上的「台阶」打散（用户 2026-12-11：渐变看着在抖，成了可见条纹）=====
+   8bit 屏幕存不下「跨半屏只差十几级」的渐变，必然分台阶，台阶边缘就是条纹：
+   左上那团白光在 R 通道上只有 251→255 这么 4 级（每级宽一百多像素，横着一道一道的）；
+   body::before 的遮罩从 0 爬到 1，255 级摊在整屏上，台阶间距只有 3~4px，看着就是「高频细纹」。
+   叠一层 ±2~4 级（LSB）的极淡颗粒，台阶边界被随机打散，眼睛把颗粒一平均就看不见线了。
+   颗粒用 SVG feTurbulence 现画，不额外存图；alpha = 噪声 R 通道 × .03（黑度均值约 1.5%），
+   只当纸的纹理看，不会发脏。
+   三个约束：
+   ① 必须画在 body::before **之上** —— 两者同为 z-index:-1，::after 在 ::before 之后生成，
+      所以颗粒能盖住封面色那一层的细纹；
+   ② 用 repeat + 180px 的 tile，绝不用 100% 整屏（整屏一遍的噪声每次重绘都要重算）；
+   ③ 只黑不提亮：浅色纸面上加白噪声会把整体提亮一档，看着发灰发雾 */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .03 0 0 0 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-repeat:repeat;background-size:180px 180px}
 .npinfo{display:flex;align-items:baseline;gap:10px;padding:8px 16px 0;min-width:0}
 /* 「歌名--歌手（出处）」可能很长，给两行；短标题仍只占一行，高度由内容决定。
    歌名加粗、分隔符弱化、歌手/出处转灰：同一行里一眼能分出哪段是歌名 */
@@ -211,17 +226,20 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .qbtn{flex:none;height:20px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;
   font-size:11px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 「全注」「全译」共用一套状态：开着 = .act（蓝圈蓝底蓝字，实线）；
-   关着 = .off（很浅的灰底 + **虚线**灰框 + 更灰的字）。边框始终 1px，开关两态盒子大小完全一样，切换时不抖；
-   虚线本身就是「可以打开/现在是关的」的暗示，比实线更不像一个按下去的按钮。
-   字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮；
-   底色用 --surf/--line 试过，太淡几乎看不见框，所以这里写死一档。
+   关着 = .off（**底色完全不变**，只留一圈**虚线**灰框 + 更灰的字）。
+   关态不填底色是用户 2026-12-11 定的：填了 --surf2 之后那块灰底看着像「按下去了」，
+   跟旁边「贴词/取轴」不是一路；不填反而最像开关 —— 空着 = 关着，虚线框本身就是「现在是关的」的暗示，
+   底色跟周围彻底一致，开/关之间只靠「实线蓝圈 + 蓝底」这一档差异来区分，切换时眼睛不追底色。
+   边框始终 1px，开关两态盒子大小完全一样，切换时不抖。
+   字色要比旁边「贴词/取轴」的 --muted(#7C7870) 再浅一档，才看得出这是「关着的开关」而不是普通按钮。
    **虚线不能用 border-style:dashed**：段长/间距由浏览器定（≈3px 段 3px 空），CSS 调不了，
    在 2x/3x 的真机上密集像素一糊就连成实线了。改成内联 SVG 画一圈 stroke-dasharray，
    段长/间距都由我们说了算（5px 段 / 4px 空）；stroke 加 vector-effect:non-scaling-stroke，
    盒子宽窄变化时线粗和段长都不会被拉变形。盒高固定 26px、宽 30~56px，所以 viewBox 按
-   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见 */
+   34×26 写死再 preserveAspectRatio:none 拉伸，误差看不见。
+   不填底色后虚线是全页唯一能看见「框」的东西，所以段数不能再加密，5/4 已是肉眼刚好看得清的下限 */
 .tbtn.off{
-  color:#8A857E;border-color:transparent;background-color:var(--surf2);
+  color:#8A857E;border-color:transparent;background-color:transparent;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 26' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='33' height='25' rx='6.5' fill='none' stroke='%23C9C1AF' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-size:100% 100%;
 }
@@ -2069,7 +2087,7 @@ async function ncmAsPlayable(file, name){
 /* ================= 环境自检（只在原型里） ================= */
 /* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
    不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
-const BUILD = '12-11 01:12';
+const BUILD = '12-11 20:35';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
