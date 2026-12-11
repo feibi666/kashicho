@@ -3,7 +3,11 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 20:20 · 业务代码停在 `76c3e8b` · 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-11 20:40 · **proto 已改、正式版未动**（`85fd818`）· 正式版仍停 `76c3e8b` / 线上 `SHELL v39` / `DICT v4` / Worker `?v=13`
+>
+> ⏳ **待验收（2026-12-11 这一轮）**：`85fd818` 只动 `proto.html` —— ① 全注/全译关态**不再填底色**，只留虚线框；
+> ② 底色加了一层极淡颗粒（`body::after`，180px tile）去 8bit 台阶，治「渐变有可见条纹」。详见 §5.29。
+> 用户说「发布」之前**别**同步进 `index.html`，也别 bump `SHELL`。
 >
 > ✅ **v39 已发布**（2026-12-11 01:20，`76c3e8b`）：界面美化 A–G 全部进了 `index.html`，
 > `proto.html` 同步成同一份内容（只差自检条），`SHELL v38 → v39`。三份 HTML 的业务代码逐字一致。
@@ -939,6 +943,42 @@ for(let i = 0; i < n; i++) lines[i].t = t[i] == null ? 0 : Math.max(0, t[i] + sh
 青 `#2E8B9A` → `art rgba(188,224,230,.78)`；砖红 `#9B4A32` → `rgba(229,198,189,.78)`；无封面 → `rgba(241,231,208,0)`。
 两张截图并排能看出整页色相不同，正文仍深墨可读；空态页顶白、底暖，卡片仍是白的、没有发脏。
 
+### 5.29 关态开关不填底色 + 抖动层（`85fd818`，只改 proto）
+
+真机反馈两条：①「全注 / 全译关状态时底色不改变，保留虚线框」；②「渐变色背景好像在高频抖动，都形成可见的条纹了」。
+
+**1. `.tbtn.off` 去掉 `--surf2` 底**
+
+填了灰底之后那块色看着像「按下去了」，跟旁边「贴词/取轴」不是一路。改成 `background-color:transparent`，
+**只留虚线框 + 更灰的字**：空着 = 关着，虚线框本身就是要的暗示；开/关的差异全部落在 `.act` 那一档
+（蓝圈 + 蓝底 + 蓝字）。虚线 SVG（5px 段 / 4px 空、`vector-effect:non-scaling-stroke`）一个字没动 ——
+换成 `border-style:dashed` 会在 2x/3x 屏上糊成实线（§5.25 记过）。
+
+**2. 渐变条纹：是 8bit 台阶，不是渲染 bug**
+
+- 左上白光 `#FFFFFF → transparent`：底色 `#FBF8F1`，**R 通道只有 251→255 这 4 级**，每级宽一百多像素
+  → 横着一道一道的宽带。
+- `body::before` 的取色遮罩 `0 @6% → .45 @48% → 1 @100%`：255 级摊在整屏上，**台阶间距只有 3~4px**
+  → 用户说的「高频抖动」就是它（有封面时才出现，无封面 `--art` alpha 0，整层不画）。
+
+两处都是量化台阶，靠调停点治不了（台阶数由色差和屏高定死）。解法是**加一层极淡颗粒去抖**：
+
+```css
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:url("data:image/svg+xml,...feTurbulence baseFrequency='.8' numOctaves='2' stitchTiles='stitch'...
+    feColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .03 0 0 0 0'...");
+  background-repeat:repeat;background-size:180px 180px}
+```
+
+- alpha = 噪声 R 通道 × **.03**（黑度均值约 1.5%、峰值 3%）≈ ±2~4 级，刚好盖住 1 级的台阶边界，
+  肉眼只当纸的纹理；**只黑不提亮**（浅色纸上加白噪声会把整页提亮一档、发灰发雾）。
+- 必须画在 `body::before` **之上**：两者同为 `z-index:-1`，`::after` 在 `::before` 之后生成，
+  所以颗粒能盖住封面色那层的细纹。
+- 用 180px 的 tile `repeat`，不用整屏一张（整屏噪声每次重绘都要重算）。
+- 自检条的「坡 n/3」数的是 `radial-gradient` 出现次数，颗粒是 `url()` 层，**计数不受影响**（仍 3/3）。
+
+**没做的事**：坡道三个停点一个字没动（用户已验收过的 bg3），只在其上叠颗粒；`SHELL` 未 bump（只改 proto）。
+
 ---
 
 ## 6. 发版流程（固定）
@@ -1347,3 +1387,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `2d0e1b5` | **渲染自检行 + `?tint`**（只动 `proto-ui.html`）：手机拿到新 `BUILD` 仍是旧界面，转查渲染。第三行输出 `坡 N/3 · 玻璃 · 遮罩 · art · 视口×dpr`（数 `backgroundImage` 里的 `radial-gradient`、`CSS.supports(backdrop-filter)`、`::before` 的 `maskImage`、当前 `--art`）；`?tint` 把 `--art` 强设成蓝，用来分辨「层没画」和「画了但太淡」。**必须在 `renderEnv()` 之前设**。详见 §5.27 |
 | `f7eddf0` | **坡道加深 + 取色加浓 + 远程封面补 CORS**（只动 `proto-ui.html`）：三团径向原来用 `transparent` 收，Chrome 按透明插值把中段冲淡 —— 改同色 `rgba(r,g,b,0)` 停点，底部沉积 `#F1E7D0 → #EADFC2`、底色 `#FBF8F1`；`setArt` 从 `S:.10–.38 / L:.86 / a:.58` 放到 `S:.20–.58 / L:.82 / a:.78`，遮罩上提 `0@6% → .45@48% → 1@100%`；`artFromCover` 改 `grab(cors)` 两段式（先 `crossOrigin=anonymous`，失败再裸取），修掉图床跨域污染让远程封面永远取不到色。详见 §5.28 |
 | `76c3e8b` | **正式版上线**（`SHELL v39`）：美化 A–G + §5.28 全部并进 `index.html`（按 §6.1 剥自检条：title / `#envbar` CSS 11 行 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `renderEnv()` 主体 / `?tint` 块），`proto.html` 同步成同一份。验收 `git diff --no-index --stat proto.html index.html` = **2/68**，`envbar\|envCopy\|envDemo\|renderCheck\|BUILD\|tint` 零命中；三份 HTML 抽 `<script>` 跑 `node --check` 全过；线上 `index.html` 冒烟（390×844 dsf2）：title 无后缀、无 `#envbar`、坡 3 层、注入青色封面 → `--art rgba(188,224,230,.78)`、`::before` 同步、无横向溢出、零异常 |
+| `85fd818` | **关态开关不填底 + 抖动层去条纹**（只动 `proto.html`，待验收）：`.tbtn.off` 去掉 `--surf2` 灰底改 `transparent`（灰底看着像按下去了，用户 2026-12-11 定：只留虚线框）；新增 `body::after` 一层 180px `feTurbulence` 颗粒（alpha = 噪声 R × `.03`，`repeat`），盖在 `body::before` 之上，治「渐变有可见条纹」—— 真因是 8bit 台阶：左上白光在 R 通道只有 4 级（宽带）、`::before` 遮罩 255 级摊整屏（3~4px 细纹）。坡道停点一个字没动，`SHELL` 未 bump。详见 §5.29 |
