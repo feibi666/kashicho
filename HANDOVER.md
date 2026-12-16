@@ -3,11 +3,13 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-16 22:35 · 业务代码（正式版）停在 `1b49698` · 线上 `SHELL v40` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-16 22:40 · 业务代码（正式版）停在 `f20fbd4` · 线上 `SHELL v41` / `DICT v4` / Worker `?v=13`
 >
-> ⏳ **待验收（2026-12-16，只动 `proto.html`，`54d163f`）**：释义词条键不能是 `'*'`
-> （kuromoji 对未知词/空格返回 `basic_form='*'`，导致一条释义挂到全歌空格和未知词上，§5.32）。
-> 用户说「发布」之前别同步进 `index.html`，也别 bump `SHELL`。
+> ✅ **v41 已发布**（2026-12-16 22:40，`f20fbd4`）：§5.32 释义词条键 `'*'` 修复进 `index.html`，
+> `SHELL v40 → v41`。`proto.html` 与正式版业务代码逐字一致，
+> `git diff --no-index --stat proto.html index.html` = **2/69**（只差 title 与 `renderEnv()` 兜底），
+> 正式版清掉了 `BUILD` + 版本戳注释（旧版本就没有）、`renderCheck`、`?tint`，`envbar|renderCheck|BUILD|tint` 零命中。
+> 线上 `index.html` 与本地逐字节一致，`sw.js` 首行 `kashicho-shell-v41`。
 >
 > ✅ **v40 已发布**（2026-12-11 22:30，`1b49698`）：§5.29 关态不填底色 + §5.30 B 方案（删颗粒、删 mask、
 > 坡压顶/底各 1/4）一起进 `index.html`，`SHELL v39 → v40`。`proto.html` 与正式版业务代码逐字一致，
@@ -1068,6 +1070,14 @@ title、`#envbar` CSS 块（注释 + 10 行）、`<div id="envbar">`、`BUILD`�
 
 **验收**：抽 `<script>` `node --check` 通过；用正则抽出 `let GLOSS…释义尾巴` 段在 node 里桩掉 DB/cur 跑了 15 条断言全 PASS（旧 `'*'` 不再命中、新键 `ユニゾン` 命中、空格/标点/旧键均空、`立ち尽くし`→`立ち尽くす` 原行为不变、写入清坏键）；线上 `proto.html` 与本地逐字节一致。
 
+### 5.33 发布 v41（`f20fbd4`，2026-12-16 22:40）
+
+用户说「发布」后按 §6.1 把 `proto.html` 同步成 `index.html`：
+- 剥自检条：`<title> · 原型` 后缀、`#envbar` CSS 块（注释 + 10 条规则，`.envrow` 保留）、`<div id="envbar">`、`const BUILD`、版本戳注释（2 行，以前就没有）、`renderCheck()` 整函数、`?tint` 块；`renderEnv()` 换成只判断 `!env.hasDir` 的兜底版（`toast` 照抄 HEAD 旧版）。
+- 验收：`git diff --no-index --stat proto.html index.html` = **2/69**（2 行是 title 与 `renderEnv` 里的 `toast`，其余全是自检条相关行）；`envbar|envCopy|envDemo|renderCheck|const BUILD|?tint` 在正式版 **0 命中**；抽 `<script>` `node --check` 通过（行 735–4635）。
+- `SHELL v40 → v41`。推送等 55s，线上 `index.html` 与本地 **逐字节一致**（`cmp`），`badLemma` 8 / `glossSkip` 3 / `normKey` 4，`envbar|renderCheck|const BUILD|feTurbulence` 全 0；线上 `sw.js` 首行 `kashicho-shell-v41`。
+- 顺带确认：§5.30 之后正式版里仍无颗粒层（`feTurbulence` 0），无 `body::before` mask。
+
 ---
 
 ## 6. 发版流程（固定）
@@ -1483,3 +1493,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `5dd568e` | **B 方案：删颗粒、删 mask，坡压进顶/底各 1/4**（只动 `proto.html`）：用户否掉颗粒（影响观感），改成从源头压台阶 —— 台阶数=色差改不了，平台宽=坡长÷台阶数，所以只压坡长：白光 `72% 18% at 16% -5%`（收在 13% 高）、暖光 `58% 18% at 92% 0%`（18%）、沉积 `150% 36% at 50% 112%`（从 76% 起），颜色一个没改、停点一律 0→100%。`body::before`（纯色+全屏 mask，3~4px 细纹的来源）整层删掉，封面色改成 `body` 的平涂 `background-color`（`setArt` 按 `ART_FLAT .28` 混进 `ART_BASE`），纯色无坡无台阶、切歌 0.7s 过渡靠 background-color 自己。自检条「遮罩」换成「平涂」，`?tint` 同步铺底。`SHELL` 未 bump。详见 §5.30 |
 | `1b49698` | **正式版 v40**（`SHELL v40`）：§5.29 + §5.30 一起发布。`index.html` 由 `proto.html` 脚本化复制后剥自检条（title / `#envbar` CSS 块 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `?tint` 块），`renderEnv()` 换回只判断 `!env.hasDir` 的最小版本。差异 **2/68**，自检标识零命中，`node --check` 通过，线上核对 `<title>肥嘟嘟音乐</title>`、`feTurbulence`/`body::before` 全 0、`SHELL v40`。坑：`renderEnv` 末尾那段重复兜底会残留成游离 `if` 块，语法自检当场抓到。详见 §5.31 |
 | `54d163f` | **释义词条键不能是 `'*'`**（只动 `proto.html`，待验收）：kuromoji 对未知词（ユニゾン 等片假名外来语）与空格/記号都返回 `basic_form='*'`，旧代码把它当词条名 → 释义存进 `gloss['*']`，全歌所有 `'*'` 词元（空格、标点、未知词）一起显示。`badLemma` / `normKey` / `lemmaOf` 把坏键退回 `surface_form`；`glossSkip` 跳过空白与 `記号`；`loadGloss` / `setSongGloss` 清旧坏键；`glSave` 拒绝坏键；卡片不再显示「＝*」。详见 §5.32 |
+| `f20fbd4` | **正式版 v41**（`SHELL v41`）：§5.32 释义修复发布。`index.html` 由 `proto.html` 脚本化复制后剥自检条（title / `#envbar` CSS 块 / `<div id="envbar">` / `BUILD` + 版本戳注释 / `renderCheck()` / `?tint` 块），`renderEnv()` 换回只判断 `!env.hasDir` 的兜底版（含 `toast`）。差异 **2/69**，自检标识零命中，`node --check` 通过，线上 `index.html` 与本地逐字节一致、`badLemma` 8 / `glossSkip` 3 / `normKey` 4、`sw.js` 首行 `kashicho-shell-v41`。详见 §5.33 |
