@@ -3,7 +3,11 @@
 > **新对话开场白**（复制这一句即可）：
 > `读 G:\WorkBuddy work\2026-11-26-19-46-28\kashicho\HANDOVER.md，继续维护 kashicho`
 >
-> 最后更新：2026-12-11 22:35 · 业务代码停在 `1b49698` · 线上 `SHELL v40` / `DICT v4` / Worker `?v=13`
+> 最后更新：2026-12-16 22:35 · 业务代码（正式版）停在 `1b49698` · 线上 `SHELL v40` / `DICT v4` / Worker `?v=13`
+>
+> ⏳ **待验收（2026-12-16，只动 `proto.html`，`54d163f`）**：释义词条键不能是 `'*'`
+> （kuromoji 对未知词/空格返回 `basic_form='*'`，导致一条释义挂到全歌空格和未知词上，§5.32）。
+> 用户说「发布」之前别同步进 `index.html`，也别 bump `SHELL`。
 >
 > ✅ **v40 已发布**（2026-12-11 22:30，`1b49698`）：§5.29 关态不填底色 + §5.30 B 方案（删颗粒、删 mask、
 > 坡压顶/底各 1/4）一起进 `index.html`，`SHELL v39 → v40`。`proto.html` 与正式版业务代码逐字一致，
@@ -1046,6 +1050,26 @@ title、`#envbar` CSS 块（注释 + 10 行）、`<div id="envbar">`、`BUILD`�
 
 ---
 
+### 5.32 释义串到莫名其妙的位置：词条键不能是 `'*'`（`54d163f`，只改 proto）
+
+用户 2026-12-16 报：给一个词标的释义跑到了其它不知道哪来的地方（截图三张：一首歌里「齐唱」出现在行 1 的空格、行 2 的「ユニゾン」、行 3 的空格下方；查词卡片的 ユニゾン 显示「＝*」）。
+
+**根因**：kuromoji 对**词典里没有的词**（片假名外来语如 ユニゾン、人名）**以及空格/記号词元**都返回 `basic_form: '*'`（用项目自带 `dict/` 实测：`ユニゾン` 与 `" "` 都是 `basic='*'`）。原代码 `lemma = tk.basic_form || …` 把 `'*'` 当真词条：
+① 查词卡片上「ユニゾン」的 lemma 变成 `'*'`（所以显示「＝*」），
+② 存释义时 `wsPickLemma = w.lemma || w.t` → 存进 `rec.gloss['*'] = '齐唱'`（本歌层），
+③ 读释义时 `glossOf` 对**所有** `basic_form === '*'` 的词元查 `'*'` → 全歌的空格、标点、所有未知词全部挂上「齐唱」。空格很窄、`left:50%` 居中，位置看起来就是随机的；空格下的点线也看不见。勾了「适用全部歌曲」则波及所有歌。
+
+**修法**（`proto.html`）：
+- `badLemma(s)`：空 / `'*'` / 含 `'*'`；`normKey(tk)`：坏 basic_form → 退回 `tk.lemma` → 再退回 `surface_form`；`glossOf` / `glossScope` 改走 `normKey`。
+- `lemmaOf()` 同一套规范化（`infoOfSeg`、`wordsOf`、`onWordTap` 改走它，卡片不再出现「＝*」）。
+- `glossSkip(tk)`：空白词元与 `pos === '記号'` 不参与释义查找。
+- 旧数据：`loadGloss()` 清掉全局坏键并回写；`setSongGloss()` 写时顺手清掉本歌坏键（`'*'` 已丢失原词信息，只能丢弃、让用户重标一次）；`glSave` 拒绝空键 / 坏键。
+- `BUILD 12-16 22:30`。`SHELL` 未 bump（只动 proto），`index.html` 未动。
+
+**验收**：抽 `<script>` `node --check` 通过；用正则抽出 `let GLOSS…释义尾巴` 段在 node 里桩掉 DB/cur 跑了 15 条断言全 PASS（旧 `'*'` 不再命中、新键 `ユニゾン` 命中、空格/标点/旧键均空、`立ち尽くし`→`立ち尽くす` 原行为不变、写入清坏键）；线上 `proto.html` 与本地逐字节一致。
+
+---
+
 ## 6. 发版流程（固定）
 
 > **默认只在 `proto.html` 上改**（用户 2026-12-02 明确要求：「先改 proto，我说发布再发布」）。
@@ -1458,3 +1482,4 @@ python -m http.server 8765 --bind 127.0.0.1
 | `85fd818` | **关态开关不填底 + 抖动层去条纹**（只动 `proto.html`，待验收）：`.tbtn.off` 去掉 `--surf2` 灰底改 `transparent`（灰底看着像按下去了，用户 2026-12-11 定：只留虚线框）；新增 `body::after` 一层 180px `feTurbulence` 颗粒（alpha = 噪声 R × `.03`，`repeat`），盖在 `body::before` 之上，治「渐变有可见条纹」—— 真因是 8bit 台阶：左上白光在 R 通道只有 4 级（宽带）、`::before` 遮罩 255 级摊整屏（3~4px 细纹）。坡道停点一个字没动，`SHELL` 未 bump。详见 §5.29（颗粒部分已被下一条删掉） |
 | `5dd568e` | **B 方案：删颗粒、删 mask，坡压进顶/底各 1/4**（只动 `proto.html`）：用户否掉颗粒（影响观感），改成从源头压台阶 —— 台阶数=色差改不了，平台宽=坡长÷台阶数，所以只压坡长：白光 `72% 18% at 16% -5%`（收在 13% 高）、暖光 `58% 18% at 92% 0%`（18%）、沉积 `150% 36% at 50% 112%`（从 76% 起），颜色一个没改、停点一律 0→100%。`body::before`（纯色+全屏 mask，3~4px 细纹的来源）整层删掉，封面色改成 `body` 的平涂 `background-color`（`setArt` 按 `ART_FLAT .28` 混进 `ART_BASE`），纯色无坡无台阶、切歌 0.7s 过渡靠 background-color 自己。自检条「遮罩」换成「平涂」，`?tint` 同步铺底。`SHELL` 未 bump。详见 §5.30 |
 | `1b49698` | **正式版 v40**（`SHELL v40`）：§5.29 + §5.30 一起发布。`index.html` 由 `proto.html` 脚本化复制后剥自检条（title / `#envbar` CSS 块 / `<div id="envbar">` / `BUILD` / `renderCheck()` / `?tint` 块），`renderEnv()` 换回只判断 `!env.hasDir` 的最小版本。差异 **2/68**，自检标识零命中，`node --check` 通过，线上核对 `<title>肥嘟嘟音乐</title>`、`feTurbulence`/`body::before` 全 0、`SHELL v40`。坑：`renderEnv` 末尾那段重复兜底会残留成游离 `if` 块，语法自检当场抓到。详见 §5.31 |
+| `54d163f` | **释义词条键不能是 `'*'`**（只动 `proto.html`，待验收）：kuromoji 对未知词（ユニゾン 等片假名外来语）与空格/記号都返回 `basic_form='*'`，旧代码把它当词条名 → 释义存进 `gloss['*']`，全歌所有 `'*'` 词元（空格、标点、未知词）一起显示。`badLemma` / `normKey` / `lemmaOf` 把坏键退回 `surface_form`；`glossSkip` 跳过空白与 `記号`；`loadGloss` / `setSongGloss` 清旧坏键；`glSave` 拒绝坏键；卡片不再显示「＝*」。详见 §5.32 |
