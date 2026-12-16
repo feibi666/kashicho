@@ -1070,9 +1070,29 @@ function rubyWrap(surf, reading, force){
    ② 全局层 —— DB 键 gloss，勾了「适用全部歌曲」才升上来，所有歌（含以后新加的）都认
    查的时候本歌层优先。早期版本只有全局层，那批数据照旧生效，不用迁移 */
 let GLOSS = {};
+/* kuromoji 对词典里没有的词（片假名外来语、人名）以及空格/記号返回 basic_form='*'。
+   '*' 绝不能当词条键：一旦按它存过释义，全歌所有 '*' 词元（每个空格、每个未知词）
+   都会挂上同一条释义 —— 2026-12-16 用户报「释义跑到莫名其妙的地方」就是它
+   （ユニゾン 存成 gloss['*']，行里的空格跟着显示「齐唱」）。
+   所以词条名一律过 normKey / lemmaOf：空、'*'、含 '*' 都退回 surface_form */
+function badLemma(s){
+  return !s || s === '*' || s.indexOf('*') >= 0;
+}
+function normKey(tk){
+  if(!tk) return '';
+  const surf = tk.surface_form || tk.t || '';
+  const b = tk.basic_form || '';
+  if(!badLemma(b)) return b;
+  if(!badLemma(tk.lemma)) return tk.lemma;
+  return surf;
+}
 async function loadGloss(){
   const g = await DB.get('gloss').catch(()=>null);
   GLOSS = (g && typeof g === 'object') ? g : {};
+  /* 清掉旧版本留下的坏键（'*' 之类）：原词信息已丢，留着也不会再被匹配到 */
+  let dirty = false;
+  for(const k of Object.keys(GLOSS)) if(badLemma(k)){ delete GLOSS[k]; dirty = true; }
+  if(dirty) await DB.set('gloss', GLOSS).catch(()=>{});
 }
 
 /* 本歌自己标的那一条 */
@@ -1085,33 +1105,45 @@ function songGloss(lemma){
 async function setSongGloss(lemma, v){
   if(!cur || !cur.rec) return false;
   const m = cur.rec.gloss || (cur.rec.gloss = {});
+  /* 顺手清掉旧版本按 '*' 存错的那条 */
+  for(const k of Object.keys(m)) if(badLemma(k)) delete m[k];
   if(v) m[lemma] = v; else delete m[lemma];
   if(!Object.keys(m).length) delete cur.rec.gloss;
   return await persistRec();
 }
 
+/* 空格词元和記号（标点）只是间隔/符号，不参与释义查找 */
+function glossSkip(tk){
+  if(!tk) return true;
+  if(tk.pos === '記号') return true;
+  const surf = tk.surface_form || tk.t || '';
+  return !String(surf).trim();
+}
 /* 查这个词的释义：本歌层 > 全局层（先认字典形，再认原文，兼容早期按 surface 存的数据）。
    分词器给的 basic_form 才是词典里的那个词——立ち尽くし/立ち尽くした/立ち尽くして
    全都指回「立ち尽くす」，所以释义挂它，一个词条管住全部活用形 */
 function glossOf(tk){
-  if(!tk) return '';
+  if(glossSkip(tk)) return '';
   /* 同时认分词 token（surface_form/basic_form）和查词卡片的词条（t/lemma）两种形状 */
   const surf = tk.surface_form || tk.t || '';
-  const lemma = tk.basic_form || tk.lemma || surf;
+  const lemma = normKey(tk);
   return songGloss(lemma) || GLOSS[lemma] || GLOSS[surf] || '';
 }
 /* 这条释义是从哪一层读出来的：'song' 本歌 / 'all' 全部 / '' 没有。
    卡片上要标出来，否则用户删了本歌的、发现词还带着释义，会以为没删掉 */
 function glossScope(tk){
-  if(!tk) return '';
+  if(glossSkip(tk)) return '';
   const surf = tk.surface_form || tk.t || '';
-  const lemma = tk.basic_form || tk.lemma || surf;
+  const lemma = normKey(tk);
   if(songGloss(lemma)) return 'song';
   if(GLOSS[lemma] || GLOSS[surf]) return 'all';
   return '';
 }
 function lemmaOf(tk){
-  return (tk && (tk.basic_form || tk.surface_form)) || '';
+  if(!tk) return '';
+  const b = tk.basic_form;
+  if(!badLemma(b)) return b;
+  return tk.surface_form || tk.t || '';
 }
 
 /* 释义块的「活用尾巴」：助动词（た/たい/ない/れる…）和接续助词（て/で/ながら/たら/ても）。
@@ -1391,7 +1423,7 @@ async function infoOfSeg(text){
   if(tks.length){
     r = tks.map(t => t.reading || t.pronunciation || '').filter(x => x && x !== '*').join('');
     pos = tks[0].pos || '';
-    if(tks.length === 1) lemma = tks[0].basic_form || text;
+    if(tks.length === 1) lemma = lemmaOf(tks[0]) || text;
   }
   const v = { lemma, r: r ? kata2hira(r) : '', pos };
   SEGINFO.set(text, v);
@@ -1671,7 +1703,7 @@ function onWordTap(w){
   }
   wsPick = w.t;
   /* 释义写进字典形；注音仍按原文（同形不同音的情况要靠 surface 区分） */
-  wsPickLemma = w.lemma || w.t;
+  wsPickLemma = badLemma(w.lemma) ? w.t : w.lemma;
   renderWsWords();
   if(wsMode === 'read'){
     paintRd();
@@ -2078,7 +2110,7 @@ async function ncmAsPlayable(file, name){
 /* ================= 环境自检（只在原型里） ================= */
 /* 版本戳：每改一次界面就改这里。真机上看这一行就知道拿到的是新文件还是缓存里的旧文件，
    不用再靠「背景有没有变」猜——HTTP 缓存（Pages 600s / 镜像 7 天）会把旧版糊上来。 */
-const BUILD = '12-11 21:55';
+const BUILD = '12-16 22:30';
 const env = { ver: 0, hasDir: false, standalone: false };
 function detectEnv(){
   const m = navigator.userAgent.match(/Chrome\/(\d+)/);
@@ -4485,6 +4517,7 @@ async function flushIfAsked(){
     if(!wsPick){ toast('先在上面的词里点一个'); return; }
     const v = $('#glInput').value.trim();
     const key = wsPickLemma || wsPick;
+    if(badLemma(key) || !String(key).trim()){ toast('空格 / 符号不能标释义：点一个词'); return; }
     const all = $('#glAll').checked;
     let msg;
     if(all || !cur || !cur.rec){
